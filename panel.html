@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Carbon Readout</title>
+<style>
+  :root {
+    --bg: #0f1512;
+    --card: #17211c;
+    --card2: #131b17;
+    --line: #24322b;
+    --ink: #e8f0ea;
+    --muted: #8fa79a;
+    --dim: #6f8a7c;
+    --accent: #5ed18f;
+    --warn: #e0b155;
+    --bad: #e07b6a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    /* Firefox sidebars are narrower than Chrome's panel, so the page must fit
+       whatever width it is given rather than insisting on a minimum. */
+    width: 100%;
+  }
+  body {
+    margin: 0;
+    padding: 14px 12px 28px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 12.5px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-width: 0;
+  }
+  h1 {
+    font-size: 10.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+    margin: 0 0 8px;
+  }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .topbar .tabs { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .site { font-size: 12.5px; font-weight: 600; word-break: break-all; margin-bottom: 2px; }
+  .path { font-size: 11px; color: var(--muted); word-break: break-all; margin-bottom: 10px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 11px 12px;
+    margin-bottom: 9px;
+  }
+  .label {
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .big {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    margin: 2px 0;
+  }
+  .big small { font-size: 12px; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .row:last-child { border-bottom: 0; }
+  .row .k { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .v { font-weight: 600; white-space: nowrap; }
+  .row .v.muted { color: var(--muted); font-weight: 400; }
+  .section { margin-top: 16px; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  button {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    border-radius: 7px;
+    padding: 6px 9px;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover { color: var(--ink); border-color: var(--accent); }
+  button.primary { color: var(--accent); border-color: #2f5a44; }
+  button.primary:hover { background: #16241d; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button:disabled:hover { color: var(--muted); border-color: var(--line); }
+  .banner {
+    border: 1px solid #4a3c1d;
+    background: #231c0d;
+    color: var(--warn);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 11px;
+    margin-bottom: 9px;
+    line-height: 1.5;
+  }
+  .banner.bad { border-color: #4a2a1d; background: #24110d; color: var(--bad); }
+
+  .list { margin: 6px 0 0; padding: 0; list-style: none; }
+  .list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .list li:last-child { border-bottom: 0; }
+  .list .host { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list .g { font-weight: 600; white-space: nowrap; }
+  .now {
+    display: inline-block;
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #0f1512;
+    background: var(--accent);
+    border-radius: 4px;
+    padding: 1px 4px;
+    margin-left: 5px;
+    vertical-align: 1px;
+  }
+  .visits {
+    color: var(--muted);
+    font-size: 10px;
+    margin-left: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .visits-one { color: #6f8a7c; }
+  .empty { color: var(--muted); font-style: italic; padding: 6px 0; font-size: 11px; }
+  .hint { color: var(--muted); font-size: 10.5px; margin: 4px 0 0; line-height: 1.5; }
+  .hint b { color: var(--ink); font-weight: 600; }
+  input[type="number"] {
+    width: 74px;
+    background: var(--card2);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    border-radius: 6px;
+    padding: 5px 7px;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="checkbox"] { accent-color: var(--accent); }
+  .setting { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
+  .setting label { color: var(--muted); flex: 1; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    background: var(--card2);
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+  .version {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+  }
+  .version.mismatch { color: var(--warn); }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <span class="tabs"><span id="open-tabs">—</span> open tabs</span>
+    <span class="sub" id="cache-note"></span>
+  </div>
+
+  <div class="site" id="site">Waiting for a page…</div>
+  <div class="path" id="path">&nbsp;</div>
+
+  <div id="alert"></div>
+
+  <div class="card">
+    <div class="label">This window · session total</div>
+    <div class="big" id="session-co2">—</div>
+    <div class="sub" id="session-sub">&nbsp;</div>
+  </div>
+
+  <div class="row"><span class="k">Open tabs in this window</span><span class="v" id="session-tabs">—</span></div>
+  <div class="row"><span class="k">Bytes this session</span><span class="v" id="session-bytes">—</span></div>
+  <div class="row"><span class="k">Energy this session</span><span class="v" id="session-energy">—</span></div>
+
+  <div class="section">
+    <h1>This page</h1>
+    <div class="row"><span class="k">Page so far</span><span class="v" id="page-co2">—</span></div>
+    <div class="row"><span class="k">This site, session</span><span class="v" id="site-co2">—</span></div>
+    <div class="row"><span class="k">Visits</span><span class="v muted" id="site-visits">—</span></div>
+    <div class="row"><span class="k">Bytes</span><span class="v" id="weight">—</span></div>
+    <div class="row"><span class="k">Energy</span><span class="v" id="energy">—</span></div>
+  </div>
+
+  <div class="section">
+    <h1>By site this session</h1>
+    <ul class="list" id="top"></ul>
+  </div>
+
+  <div class="section">
+    <h1>Assessment</h1>
+
+    <div class="row"><span class="k">Pages recorded</span><span class="v" id="m-pages">—</span></div>
+    <div class="row"><span class="k">Websites recorded</span><span class="v" id="m-sites">—</span></div>
+    <div class="row"><span class="k">Average page weight</span><span class="v" id="m-average">—</span></div>
+
+    <div class="btns" style="margin-top:10px">
+      <button class="primary" id="open-assessment">Open assessment</button>
+      <button id="clear-pages">Clear recorded pages</button>
+    </div>
+
+    <p class="hint">
+      Every page you visit is recorded automatically when you leave it — no
+      sitemap, no crawl, nothing to configure. <b>Open assessment</b> opens the
+      sustainability dashboard in a new tab, filled from those recordings.
+      <br />
+      A page's figure is replaced each time you revisit it, so the average
+      reflects what the page weighs now rather than a sum of history.
+    </p>
+  </div>
+
+  <div class="section">
+    <h1>Settings</h1>
+
+    <div class="setting">
+      <label for="readout">Show on-page readout</label>
+      <input type="checkbox" id="readout" />
+    </div>
+
+    <div class="setting">
+      <label for="embodied">Include embodied energy</label>
+      <input type="checkbox" id="embodied" />
+    </div>
+
+    <div class="setting">
+      <label for="grid">Grid intensity (gCO₂e/kWh)</label>
+      <input type="number" id="grid" min="1" max="1200" step="1" />
+    </div>
+
+    <div class="btns" style="margin-top:10px">
+      <button id="reset">Reset this window's session</button>
+    </div>
+
+    <p class="hint">
+      This is the only off switch for the chip. The × on the chip just collapses
+      it to a dot at the top centre — click that dot to expand it again.
+    </p>
+  </div>
+
+  <div class="version" id="versions">—</div>
+
+  <script src="src/panel.js"></script>
+</body>
+</html>
