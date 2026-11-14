@@ -43,28 +43,7 @@ Open the dashboard from the panel or with `⌘⇧A`. It summarizes recorded brow
 
 The dashboard includes filters for all recorded activity, the last 7 days, 30 days, and 90 days.
 
-## Understanding page records
-
-A page is measured while you browse, but its final record is saved when you navigate away, close the tab, or otherwise leave the page. This allows the extension to capture data transferred during the visit.
-
-As a result, the page you are currently viewing may not appear in the dashboard until you leave it.
-
-Records distinguish between:
-
-- **Last load:** Data transferred during the most recent visit.
-- **Average per visit:** Cumulative data transfer divided by the number of visits.
-- **Visits:** The number of recorded visits, including visits served from cache.
-- **CO₂e per visit:** Estimated emissions based on average data transfer.
-
-Repeat visits may transfer less data because of browser caching. The average reflects the measurements observed across visits.
-
-The dashboard's date filters determine which pages appear, but page-level visit and transfer totals remain cumulative.
-
-## Methodology
-
-Carbon Readout uses the **Sustainable Web Design Model (SWDM), version 4**, to estimate emissions associated with data transfer across data centers, networks, and visitor devices. Estimates are influenced by the selected electricity grid carbon intensity.
-
-Because these figures are modeled estimates, not direct measurements of electricity consumption or emissions, they should be interpreted with caution. In turn, they should not be used as the basis for formal carbon accounting or disclosure.
+**Note**: A page's final record is saved when you leave it. The page you're currently viewing may therefore not appear in the assessment dashboard until you navigate away or close the tab.
 
 ## Repository structure
 
@@ -90,6 +69,6 @@ Carbon Readout draws on the following resources:
 - [Ember Data Explorer](https://ember-climate.org/data/data-explorer/) — electricity grid carbon intensity data, licensed under CC BY-SA 4.0.
 - Energy-related references include the International Energy Agency (2022), Jens Malmodin (2023), and the International Telecommunication Union (2023).
 
-Carbon Readout is licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for details.
-
 Carbon Readout is not affiliated with or endorsed by GreenFrame, Website Carbon, or the Green Web Foundation.
+
+Carbon Readout is licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for details.
