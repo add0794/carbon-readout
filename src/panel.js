@@ -376,7 +376,7 @@ let timer = null;
 function startLoop() {
   if (timer) return;
   render();
-  timer = setInterval(render, 800);
+  timer = setInterval(render, 2000); // tab events also trigger a render
 }
 
 function stopLoop() {

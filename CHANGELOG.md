@@ -11,11 +11,17 @@
 - **Cache hits were counted twice** (content script and `webRequest`). `webRequest` alone counts them.
 - **The per-tab URL cap did not cap.** Past 3,000 URLs each request got a new key; they now fold into one entry per type.
 - **An uncompressed `Content-Length` estimate could overwrite an exact transfer size.**
-- **Heavy pages were under-counted:** the Resource Timing buffer (250 entries by default) is raised to 10,000.
+- **Heavy pages were under-counted:** polling the Resource Timing list stopped at its 250-entry buffer. A `PerformanceObserver` now receives every entry.
 - **The assessment's Clear prompt counted open tabs as recorded pages.**
 - **The panel ignored settings changed elsewhere** (the assessment's grid box); it now listens.
 - **The panel said "operational energy only" with embodied energy on.**
 - **A tab closing after its window could recreate that window's session.**
+
+### Performance
+- **Session state is saved per tab, every 2 s, only for tabs that changed** (`tab:<id>` keys), instead of every tab's full byte map every 0.5 s. In a test with 20 tabs of 1,000 files each, a routine save fell from 1.9 MB to 95 KB.
+- **The ledger is stored one key per page** (`page:<url>`) and kept in memory, so leaving a page writes that page alone (325 bytes instead of 483 KB with 1,500 pages recorded) and panel and assessment polls never read disk. Existing `tabs` and `pages` data is split into the new keys on first run.
+- **The content script no longer polls.** A `PerformanceObserver` delivers each resource once; reports are batched to at most one message a second and none when idle.
+- **The badge and the side panel refresh every 2 s** instead of every 1 s and 0.8 s; the panel still refreshes at once on tab events.
 
 ### Added
 - `manifest.chrome.json`, `manifest.firefox.json` and `build.sh`, which builds `dist/chrome/` and `dist/firefox/` and refuses to build when versions disagree.

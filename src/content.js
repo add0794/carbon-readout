@@ -49,63 +49,71 @@ if (window.top === window) {
   }
 }
 
-/* --- counting (every frame) -------------------------------------------- */
+/* --- counting (every frame) --------------------------------------------
+   A PerformanceObserver hands over each finished resource once, so nothing
+   rescans the timing list on a timer, and it is not limited by the 250-entry
+   buffer. Reports are batched: at most one message a second, none when idle.
+   ---------------------------------------------------------------------- */
 
-/* The default buffer holds 250 entries and then silently stops recording, which
-   under-counted every heavy page. */
-try {
-  performance.setResourceTimingBufferSize(10000);
-} catch {
-  // Not exposed; the default buffer stands.
-}
+const SEND_MS = 1000;
 
-const seen = new Set();
 /* Entries that started before the current route belong to an earlier route. */
 let routeStart = 0;
+let pending = [];
+let sendTimer = null;
+/* True while the worker is starting a new route's view; sends wait for it. */
+let held = false;
 
-function report(entries) {
-  if (!entries.length) return;
+function take(entries) {
+  const fresh = M.freshEntries(entries, routeStart);
+  if (fresh.length) pending.push(...fresh);
+}
+
+function send() {
+  clearTimeout(sendTimer);
+  sendTimer = null;
+  if (held || !pending.length) return;
+  const entries = pending;
+  pending = [];
   try {
     const p = chrome.runtime.sendMessage({ type: "rt", entries });
     if (p && typeof p.catch === "function") p.catch(() => {});
   } catch {
-    // Worker asleep or extension reloading — the next poll retries.
+    // Extension reloading; these bytes are lost with it.
   }
 }
 
-function collect() {
-  const fresh = M.freshEntries(
-    performance.getEntriesByType("resource"),
-    seen,
-    routeStart
-  );
-
-  /* The document download belongs to the first route only. */
-  const nav = performance.getEntriesByType("navigation")[0];
-  if (nav && nav.transferSize > 0 && !routeStart && !seen.has("navigation")) {
-    seen.add("navigation");
-    fresh.push({
-      url: location.href,
-      bytes: nav.transferSize,
-      initiatorType: "navigation"
-    });
-  }
-
-  report(fresh);
+function queueSend() {
+  if (!sendTimer) sendTimer = setTimeout(send, SEND_MS);
 }
 
-setInterval(() => {
-  if (document.visibilityState === "visible") collect();
-}, 1000);
-
-collect();
-
-/* Hidden pages still flush once on the way out, so nothing is lost. */
-addEventListener("load", collect);
-addEventListener("pagehide", collect);
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") collect();
+const observer = new PerformanceObserver((list) => {
+  take(list.getEntries());
+  queueSend();
 });
+observer.observe({ type: "resource", buffered: true });
+
+/* Pull in anything the observer has not delivered yet, and send it now. */
+function flush() {
+  take(observer.takeRecords());
+  send();
+}
+
+/* The document download belongs to the first route only. */
+let navCounted = false;
+function countNavigation() {
+  const nav = performance.getEntriesByType("navigation")[0];
+  if (navCounted || routeStart || !nav || !(nav.transferSize > 0)) return;
+  navCounted = true;
+  pending.push({ url: location.href, bytes: nav.transferSize, initiatorType: "navigation" });
+  queueSend();
+}
+
+if (document.readyState === "complete") countNavigation();
+else addEventListener("load", countNavigation, { once: true });
+
+/* A page being left flushes on the way out, so nothing is lost. */
+addEventListener("pagehide", flush);
 
 /* --- route watcher: an in-page navigation starts a new measurement --------
    Only the top frame speaks for the document. Sub-frames keep counting their own
@@ -119,28 +127,31 @@ function onRouteChanged() {
   if (location.href === routeHref) return;
   routeHref = location.href;
 
-  /* Flush what belongs to the old route first, then move the watermark so the
-     old route's entries, still in the timing buffer, are never re-reported. */
-  collect();
+  /* Send what belongs to the old route first, then move the watermark so its
+     entries are never charged to the new one. */
+  flush();
   routeStart = performance.now();
 
-  if (window.top === window) {
-    try {
-      const p = chrome.runtime.sendMessage({
-        type: "route",
-        url: location.href,
-        docId: DOC_ID
-      });
-      /* Collect only once the worker has started the new view, or the new
-         route's first bytes land in the old page's count. */
-      if (p && typeof p.then === "function") p.then(collect, collect);
-      else collect();
-    } catch {
-      // Worker asleep; tabs.onUpdated will still see the URL change.
-      collect();
-    }
-  } else {
-    collect();
+  if (window.top !== window) return;
+
+  /* Hold the new route's bytes until the worker has started its view, or they
+     land in the old page's count. */
+  held = true;
+  const release = () => {
+    held = false;
+    send();
+  };
+  try {
+    const p = chrome.runtime.sendMessage({
+      type: "route",
+      url: location.href,
+      docId: DOC_ID
+    });
+    if (p && typeof p.then === "function") p.then(release, release);
+    else release();
+  } catch {
+    // Extension reloading; tabs.onUpdated will still see the URL change.
+    release();
   }
 }
 
@@ -387,9 +398,11 @@ function runChip() {
   applyState();
   tick();
 
+  /* Every 2 s, visible tabs only: often enough to watch a page load, and the
+     reply is one tab's total, no ledger read. */
   setInterval(() => {
     if (document.visibilityState === "visible") tick();
-  }, 1000);
+  }, 2000);
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") tick();

@@ -118,23 +118,17 @@
   }
 
   /* --- Resource Timing ----------------------------------------------------
-     Entries stay in the buffer after a same-document route change, so anything
-     that started before routeStart belongs to an earlier route. `seen` is keyed
-     by name and startTime: a URL fetched again later is a new transfer. Cache
-     hits are not reported here; webRequest counts them.
+     Entries from a PerformanceObserver arrive once each. Anything that started
+     before routeStart belongs to an earlier same-document route. Cache hits
+     (transferSize 0) are not bytes; webRequest counts them.
      ---------------------------------------------------------------------- */
 
-  function freshEntries(entries, seen, routeStart) {
+  function freshEntries(entries, routeStart) {
     var out = [];
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i];
-      if (!e.name || e.startTime < routeStart) continue;
-      var key = e.name + "@" + e.startTime;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (e.transferSize > 0) {
-        out.push({ url: e.name, bytes: e.transferSize, initiatorType: e.initiatorType || "" });
-      }
+      if (!e.name || e.startTime < routeStart || !(e.transferSize > 0)) continue;
+      out.push({ url: e.name, bytes: e.transferSize, initiatorType: e.initiatorType || "" });
     }
     return out;
   }

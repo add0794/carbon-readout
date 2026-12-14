@@ -17,18 +17,19 @@
    chip, and die with the window. The ledger is a longer-lived record for the
    report. The two are never summed into one figure.
 
-   STORAGE
-     session  tabs      { tabId: { host, path, url, docId, windowId, fromCache,
-                          lastRouteAt, lastVisitAt, viewStartedAt, awaitingDoc,
-                          lastRecordKey, lastRecordAt,
-                          live: { url: {bytes, type, exact, t} } } }
-     session  sessions  { windowId: { bytes, visits, since, sites: {
-                          host: { bytes, visits, updated } } } }
-     local    pages     { "https://host/path": { url, host, bytes, bytesTotal,
-                          measuredLoads, types, typesTotal, visits,
-                          days: { "YYYY-MM-DD": {bytes, visits, types} },
-                          firstSeen, lastSeen, unmeasured } }
-     local    settings  { grid, readout, embodied }
+   STORAGE (one key per tab and per page, so a write touches only what changed)
+     session  tab:<tabId>  { host, path, url, docId, windowId, fromCache,
+                             lastRouteAt, lastVisitAt, viewStartedAt, awaitingDoc,
+                             lastRecordKey, lastRecordAt,
+                             live: { url: {bytes, type, exact, t} } }
+     session  sessions     { windowId: { bytes, visits, since, sites: {
+                             host: { bytes, visits, updated } } } }
+     local    page:<url>   { url, host, bytes, bytesTotal, measuredLoads, types,
+                             typesTotal, visits, firstSeen, lastSeen, unmeasured,
+                             days: { "YYYY-MM-DD": {bytes, visits, types} } }
+     local    grid, readout, embodied, assessmentPeriodDays
+   Before 8.17 tabs and pages were single keys; load() and loadLedger() split
+   them on first run.
    ========================================================================= */
 
 const WORKER_VERSION = "8.17.0";
@@ -50,7 +51,6 @@ const MAX_DAYS_PER_PAGE = 400;
 const ROUTE_MIN_MS = 400;
 const TAB_COUNT_TTL_MS = 1000;
 const PRUNE_EVERY_MS = 2000;
-const LEDGER_TTL_MS = 2000;
 const AWAIT_DOC_MS = 30000;
 
 /* How long after a view or a record a repeat for the same page is still treated
@@ -79,16 +79,32 @@ function safe(label, fn) {
 let tabs = {};
 /* windowId -> session { bytes, visits, since, sites } */
 let sessions = {};
-/* Cached ledger view, so an 800ms panel tick is not a disk read. */
-let ledgerCache = { at: 0, pages: [] };
 
 let ready = load();
 
+/* Session storage holds one key per tab ("tab:<id>") plus "sessions", so a
+   flush writes only what changed. Writing every tab's full byte map twice a
+   second was the extension's largest standing cost. */
+const TAB_PREFIX = "tab:";
+const FLUSH_MS = 2000;
+
+const dirtyTabs = new Set();
+let sessionsDirty = false;
+
 async function load() {
   try {
-    const stored = await chrome.storage.session.get([TABS_KEY, SESSIONS_KEY]);
-    tabs = { ...(stored[TABS_KEY] || {}), ...tabs };
+    const stored = await chrome.storage.session.get(null);
+    const restored = { ...(stored[TABS_KEY] || {}) }; // pre-8.17 layout
+    for (const [k, v] of Object.entries(stored)) {
+      if (k.startsWith(TAB_PREFIX)) restored[k.slice(TAB_PREFIX.length)] = v;
+    }
+    tabs = { ...restored, ...tabs };
     sessions = { ...(stored[SESSIONS_KEY] || {}), ...sessions };
+    if (stored[TABS_KEY]) {
+      for (const k of Object.keys(stored[TABS_KEY])) dirtyTabs.add(k);
+      await chrome.storage.session.remove(TABS_KEY);
+      scheduleFlush();
+    }
   } catch (e) {
     console.warn("[carbon-readout] could not read stored state:", e);
   }
@@ -96,12 +112,13 @@ async function load() {
 
 let flushTimer = null;
 
-function scheduleFlush() {
+function scheduleFlush(tabId) {
+  if (tabId != null) dirtyTabs.add(String(tabId));
   if (flushTimer) return;
   flushTimer = setTimeout(() => {
     flushTimer = null;
     flushNow();
-  }, 500);
+  }, FLUSH_MS);
 }
 
 async function flushNow() {
@@ -109,11 +126,19 @@ async function flushNow() {
     clearTimeout(flushTimer);
     flushTimer = null;
   }
+  const set = {};
+  const remove = [];
+  for (const key of dirtyTabs) {
+    if (tabs[key]) set[TAB_PREFIX + key] = tabs[key];
+    else remove.push(TAB_PREFIX + key);
+  }
+  dirtyTabs.clear();
+  if (sessionsDirty) set[SESSIONS_KEY] = sessions;
+  sessionsDirty = false;
+
   try {
-    await chrome.storage.session.set({
-      [TABS_KEY]: tabs,
-      [SESSIONS_KEY]: sessions
-    });
+    if (Object.keys(set).length) await chrome.storage.session.set(set);
+    if (remove.length) await chrome.storage.session.remove(remove);
   } catch (e) {
     console.warn("[carbon-readout] could not persist state:", e);
   }
@@ -189,6 +214,7 @@ function sessionFor(windowId) {
   const key = String(windowId);
   if (!sessions[key]) {
     sessions[key] = { bytes: 0, visits: 0, since: Date.now(), sites: {} };
+    sessionsDirty = true;
   }
   if (!sessions[key].sites) sessions[key].sites = {};
   return sessions[key];
@@ -261,7 +287,7 @@ function account(tabId, url, bytes, src, initiatorType) {
      type it already had. */
   next.type = !rec || (src === "rt" && !rec.exact) ? type : rec.type;
   st.live[key] = next;
-  scheduleFlush();
+  scheduleFlush(tabId);
 }
 
 /* --- the page ledger ----------------------------------------------------
@@ -308,8 +334,7 @@ function recordPage(st) {
 
 async function writePage(key, host, total, types, measuredNow, now) {
   try {
-    const stored = await chrome.storage.local.get(PAGES_KEY);
-    const pages = stored[PAGES_KEY] || {};
+    const pages = await ledgerPages();
     const prev = pages[key] || {};
 
     /* Records written before the running sum existed are seeded from their last
@@ -351,7 +376,7 @@ async function writePage(key, host, total, types, measuredNow, now) {
       delete days[d];
     }
 
-    pages[key] = {
+    const rec = {
       url: key,
       host,
       bytes: measuredNow ? total : prevBytes,
@@ -366,36 +391,87 @@ async function writePage(key, host, total, types, measuredNow, now) {
       unmeasured: !measuredNow && prevTotal === 0
     };
 
+    /* One key per page: leaving a page writes that page, not the ledger. */
+    await chrome.storage.local.set({ [PAGE_PREFIX + key]: rec });
+    pages[key] = rec;
+
     /* Bound the ledger by dropping the least recently seen pages. */
     const keys = Object.keys(pages);
     if (keys.length > MAX_LEDGER_PAGES) {
-      keys
+      const drop = keys
         .sort((a, b) => (pages[a].lastSeen || 0) - (pages[b].lastSeen || 0))
-        .slice(0, keys.length - MAX_LEDGER_PAGES)
-        .forEach((k) => delete pages[k]);
+        .slice(0, keys.length - MAX_LEDGER_PAGES);
+      await chrome.storage.local.remove(drop.map((k) => PAGE_PREFIX + k));
+      for (const k of drop) delete pages[k];
     }
-
-    await chrome.storage.local.set({ [PAGES_KEY]: pages });
-    ledgerCache.at = 0;
+    ledgerChanged();
   } catch (e) {
     console.warn("[carbon-readout] could not record page:", e);
   }
 }
 
-async function ledger() {
-  const now = Date.now();
-  if (now - ledgerCache.at < LEDGER_TTL_MS && ledgerCache.pages.length) {
-    return ledgerCache.pages;
-  }
+/* --- the ledger in memory ----------------------------------------------
+   Read from storage once per worker start, then kept current by writePage,
+   so the panel's and the assessment's polls never touch disk. The sorted
+   list and its summary are rebuilt only after a write.
+   ---------------------------------------------------------------------- */
+
+const PAGE_PREFIX = "page:";
+let ledgerMap = null;
+let ledgerLoading = null;
+let ledgerView = null; // { pages, measured }
+
+function ledgerPages() {
+  if (ledgerMap) return Promise.resolve(ledgerMap);
+  if (!ledgerLoading) ledgerLoading = loadLedger();
+  return ledgerLoading;
+}
+
+async function loadLedger() {
+  const map = {};
   try {
-    const stored = await chrome.storage.local.get(PAGES_KEY);
-    const pages = Object.values(stored[PAGES_KEY] || {});
-    pages.sort((a, b) => (b.bytes || 0) - (a.bytes || 0));
-    ledgerCache = { at: now, pages };
-    return pages;
-  } catch {
-    return ledgerCache.pages;
+    const stored = await chrome.storage.local.get(null);
+    for (const [k, v] of Object.entries(stored)) {
+      if (k.startsWith(PAGE_PREFIX)) map[k.slice(PAGE_PREFIX.length)] = v;
+    }
+
+    /* Pre-8.17 layout: the whole ledger under one "pages" key. Split it once. */
+    const legacy = stored[PAGES_KEY];
+    if (legacy && typeof legacy === "object") {
+      const split = {};
+      for (const [k, v] of Object.entries(legacy)) {
+        if (!map[k]) {
+          map[k] = v;
+          split[PAGE_PREFIX + k] = v;
+        }
+      }
+      if (Object.keys(split).length) await chrome.storage.local.set(split);
+      await chrome.storage.local.remove(PAGES_KEY);
+    }
+  } catch (e) {
+    console.warn("[carbon-readout] could not read the ledger:", e);
   }
+  ledgerMap = map;
+  return map;
+}
+
+function ledgerChanged() {
+  ledgerView = null;
+}
+
+async function ledgerSnapshot() {
+  if (ledgerView) return ledgerView;
+  const pages = Object.values(await ledgerPages());
+  pages.sort((a, b) => (b.bytes || 0) - (a.bytes || 0));
+  ledgerView = { pages, measured: summariseLedger(pages) };
+  return ledgerView;
+}
+
+async function clearLedger() {
+  const map = await ledgerPages();
+  await chrome.storage.local.remove(Object.keys(map).map((k) => PAGE_PREFIX + k));
+  for (const k of Object.keys(map)) delete map[k];
+  ledgerChanged();
 }
 
 /* Every open tab with an http(s) URL, and what it has loaded so far. This is
@@ -435,7 +511,8 @@ function commitBytes(host, bytes, windowId) {
   s.sites[host] = entry;
 
   s.bytes += bytes;
-  flushNow();
+  sessionsDirty = true;
+  scheduleFlush();
 }
 
 function openVisit(host, windowId) {
@@ -449,7 +526,8 @@ function openVisit(host, windowId) {
   s.sites[host] = entry;
 
   s.visits += 1;
-  flushNow();
+  sessionsDirty = true;
+  scheduleFlush();
 }
 
 /* THE 8.15.0 FIX LIVES HERE.
@@ -508,7 +586,7 @@ async function beginView(tabId, url, windowId, opts) {
   /* A view begun by tabs.onUpdated is waiting for its document's hello, which
      must claim it rather than begin (and record) the same page a second time. */
   st.awaitingDoc = Boolean(opts?.expectDoc);
-  scheduleFlush();
+  scheduleFlush(tabId);
 }
 
 async function noteDocument(tabId, docId, url) {
@@ -524,7 +602,7 @@ async function noteDocument(tabId, docId, url) {
   ) {
     st.awaitingDoc = false;
     st.url = url;
-    scheduleFlush();
+    scheduleFlush(tabId);
     return;
   }
 
@@ -559,7 +637,7 @@ async function snapshotFor(tabId) {
     if (t.host) liveHosts[t.host] = (liveHosts[t.host] || 0) + total;
   }
 
-  const pages = await ledger();
+  const ledgerNow = await ledgerSnapshot();
   const pageBytes = totalOf(st.live || {});
   const committedBytes = s?.bytes || 0;
 
@@ -583,7 +661,7 @@ async function snapshotFor(tabId) {
     fromCache: st.fromCache || 0,
     openTabs: await countOpenTabs(windowId),
     windowId,
-    measured: summariseLedger(pages)
+    measured: ledgerNow.measured
   };
 }
 
@@ -625,6 +703,7 @@ async function pruneTabs() {
   for (const key of Object.keys(tabs)) {
     if (!openIds.has(key)) {
       delete tabs[key];
+      dirtyTabs.add(key);
       changed = true;
     }
   }
@@ -728,7 +807,7 @@ safe("message channel", () => {
       (async () => {
         await ready;
         const s = await settings();
-        const pages = await ledger();
+        const ledgerNow = await ledgerSnapshot();
         const open = openPages();
 
         let openPage = null;
@@ -746,8 +825,8 @@ safe("message channel", () => {
 
         sendResponse({
           workerVersion: WORKER_VERSION,
-          pages: pages,
-          measured: summariseLedger(pages),
+          pages: ledgerNow.pages,
+          measured: ledgerNow.measured,
           open: open,
           openBytes: open.reduce((a, p) => a + p.bytes, 0),
           openPage: openPage,
@@ -758,10 +837,7 @@ safe("message channel", () => {
     }
 
     if (msg?.type === "clear-pages") {
-      withLedger(async () => {
-        await chrome.storage.local.set({ [PAGES_KEY]: {} });
-        ledgerCache = { at: 0, pages: [] };
-      }).finally(() => sendResponse({ ok: true }));
+      withLedger(clearLedger).finally(() => sendResponse({ ok: true }));
       return true;
     }
 
@@ -785,8 +861,10 @@ safe("message channel", () => {
         };
 
         /* Zero the live maps too, or the total reappears on the next tick. */
-        for (const t of Object.values(tabs)) {
+        sessionsDirty = true;
+        for (const [key, t] of Object.entries(tabs)) {
           if (t.windowId !== windowId) continue;
+          dirtyTabs.add(key);
           t.live = {};
           t.fromCache = 0;
           t.lastVisitAt = 0;
@@ -936,7 +1014,7 @@ safe("tab created", () => {
     state(tab.id).windowId = tab.windowId;
     sessionFor(tab.windowId);
     tabCountCache.at = 0;
-    scheduleFlush();
+    scheduleFlush(tab.id);
   });
 });
 
@@ -969,13 +1047,13 @@ safe("tab updated", () => {
         } else {
           st.path = newPath;
           st.url = newUrl;
-          scheduleFlush();
+          scheduleFlush(tabId);
         }
       } else {
         if (newPath) st.path = newPath;
         if (newHost) st.host = newHost;
         st.url = newUrl;
-        scheduleFlush();
+        scheduleFlush(tabId);
       }
       return;
     }
@@ -991,7 +1069,7 @@ safe("tab updated", () => {
          a page it had not left. host and path are enough for display. */
       if (!st.host) st.host = hostOf(tab?.url || "");
       if (!st.path) st.path = pathOf(tab?.url || "");
-      scheduleFlush();
+      scheduleFlush(tabId);
     }
   });
 });
@@ -1003,7 +1081,7 @@ safe("tab attached", () => {
     state(tabId).windowId = info.newWindowId;
     sessionFor(info.newWindowId);
     tabCountCache.at = 0;
-    scheduleFlush();
+    scheduleFlush(tabId);
   });
 });
 
@@ -1023,7 +1101,7 @@ safe("tab removed", () => {
 
     delete tabs[String(tabId)];
     tabCountCache.at = 0;
-    scheduleFlush();
+    scheduleFlush(tabId);
   });
 });
 
@@ -1031,8 +1109,11 @@ safe("window removed", () => {
   chrome.windows.onRemoved.addListener(async (windowId) => {
     await ready;
     delete sessions[String(windowId)];
+    sessionsDirty = true;
     for (const [key, t] of Object.entries(tabs)) {
-      if (t.windowId === windowId) delete tabs[key];
+      if (t.windowId !== windowId) continue;
+      delete tabs[key];
+      dirtyTabs.add(key);
     }
     tabCountCache.at = 0;
     scheduleFlush();

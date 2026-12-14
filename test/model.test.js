@@ -150,25 +150,21 @@ test("a repeat fetch after the recount window adds", () => {
 });
 
 /* --- 8. single-page routes ----------------------------------------------
-   Entries stay in the timing buffer after a route change; clearing `seen`
-   re-reported them all and charged them to the new route.
+   Resources from an earlier route must not be charged to the new one.
    ---------------------------------------------------------------------- */
 
-test("entries from before a route change are not reported again", () => {
-  const seen = new Set();
+test("entries from before a route change are not reported", () => {
   const entries = [
     { name: "https://a.test/app.js", startTime: 10, transferSize: 5000 },
-    { name: "https://a.test/cached.css", startTime: 20, transferSize: 0 }
+    { name: "https://a.test/cached.css", startTime: 20, transferSize: 0 },
+    { name: "https://a.test/app.js", startTime: 900, transferSize: 6000 }
   ];
 
-  const first = freshEntries(entries, seen, 0);
-  assert.equal(first.length, 1, "cache hits are not bytes");
+  assert.equal(freshEntries(entries, 0).length, 2, "cache hits are not bytes");
 
-  entries.push({ name: "https://a.test/app.js", startTime: 900, transferSize: 6000 });
-  const afterRoute = freshEntries(entries, seen, 500);
+  const afterRoute = freshEntries(entries, 500);
   assert.equal(afterRoute.length, 1, "only the fetch after the route");
   assert.equal(afterRoute[0].bytes, 6000);
-  assert.equal(freshEntries(entries, seen, 500).length, 0, "and only once");
 });
 
 /* --- 9. keys ------------------------------------------------------------ */
