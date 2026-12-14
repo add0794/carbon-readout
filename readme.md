@@ -85,6 +85,7 @@ carbon-readout/
 ├── build.sh              copies one browser's build into dist/<browser>/; --watch rebuilds on save
 ├── METHODOLOGY.md        how the number is calculated
 ├── CHANGELOG.md
+├── LICENSE               Apache 2.0
 └── readme.md
 ```
 
