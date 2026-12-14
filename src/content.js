@@ -316,7 +316,7 @@ function runChip() {
       <button class="x" id="x" title="Collapse to a dot" aria-label="Collapse carbon readout to a dot">×</button>
     </div>
 
-    <button class="pill-dot" id="pill-dot" title="Carbon readout hidden — click to show. Turn it off for good in the side panel (Show on-page readout)." aria-label="Show carbon readout. Turn it off for good in the side panel.">
+    <button class="pill-dot" id="pill-dot" title="Carbon readout hidden — click to show. Turn it off for good in the side panel (Show badge on pages)." aria-label="Show carbon readout. Turn it off for good in the side panel.">
       <span class="dot" aria-hidden="true"></span>
     </button>
   `;
@@ -411,7 +411,7 @@ function runChip() {
         ? `Budget ${M.formatBytes(snap.budgetBytes)}: ${snap.budget === "over" ? "over" : snap.budget === "near" ? "within 20%" : "within"}\n`
         : "") +
       "This is an estimate from page weight, not a measurement.\n" +
-      "Hide for good: side panel → Show on-page readout.";
+      "Hide for good: side panel → Settings → Show badge on pages.";
   }
 
   document.documentElement.appendChild(host);

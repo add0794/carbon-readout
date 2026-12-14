@@ -20,18 +20,19 @@ Left to right: this page has used 133.3 milligrams of CO₂e and has downloaded 
 
 Press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side panel:
 
-- **Session total** for this window, with the time it started
-- **Open tabs** in this window
-- **This page** — its CO₂e, this site's session total, visit count, size and energy
-- **By site** — every site ranked, with `×3`-style markers for repeat visits and a `now` tag on the current one
-- **Settings** — show or hide the badge, include embodied energy, grid intensity, reset
+- **This page** and **This window** side by side: CO₂e, size, and since when; hover for energy and open tabs
+- **What the page is made of** — this site against other domains, anything worth a look, and its heaviest files
+- **Measure caching**, **Start audit** and **Audits**
+- **By site** — the top five sites this window, with `×3`-style markers for repeat visits; **Show all** for the rest
+- **Assessment** — pages recorded and the average visit, with **Open**
+- **Settings**, folded away — the badge, embodied energy, grid intensity, page history and how long to keep it
 
-**For a site you build or run, use a site audit.** In the panel, press **Start audit** on that site, browse its pages and journeys — logged-in areas and single-page apps included, which URL-based checkers cannot reach — then **Stop audit**. The report shows each page's weight and CO₂e, its ten heaviest files, how much comes from other domains (analytics, tag managers, embeds, CDNs), images over 200 KB, JPEG/PNG files that could be AVIF or WebP, and font load, with a "what to fix first" list. It prints and downloads as CSV or JSON. The panel's **This page** section shows the same breakdown live for whatever page you are on.
+**For a site you build or run, use a site audit.** In the panel, press **Start audit** on that site, browse its pages and journeys — logged-in areas and single-page apps included, which URL-based checkers cannot reach — then **Stop audit**. The report shows each page's weight and CO₂e, its ten heaviest files, how much comes from other domains (analytics, tag managers, embeds, CDNs), images over 200 KB, JPEG/PNG files that could be AVIF or WebP, and font load, with a "what to fix first" list. It prints and downloads as CSV or JSON. The panel shows the same breakdown live for whatever page you are on.
 
 The report also holds the site's own settings and what follows from them:
 
 - **Budget.** Set a page-weight budget: pages over it are flagged in the report, and the badge turns amber within 20% of it and red over it on that site.
-- **First and returning visits.** **Measure first and returning visit** in the panel loads a page without and then with the cache, so you see what caching saves; an audit keeps the figures for each page.
+- **First and returning visits.** **Measure caching** in the panel loads a page without and then with the cache, so you see what caching saves; an audit keeps the figures for each page.
 - **Before and after.** Run a second audit after a change and **Compare with** the first: page-by-page change in weight and CO₂e, averaged over the pages in both.
 - **A year of visits.** Enter monthly page views for a yearly CO₂e estimate, with the range caching makes once pages are measured.
 - **Where visitors are.** Set an audience mix of countries and regions; the report uses its weighted grid intensity.

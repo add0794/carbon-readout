@@ -87,6 +87,22 @@ async function activeTabId() {
   return tab?.id;
 }
 
+const TOP_SITES = 5;
+let historyMode = "unset";
+let showAll = false;
+$("show-all").addEventListener("click", () => { showAll = !showAll; render(); });
+
+/* A headline figure: number large, unit small. */
+function setBig(id, grams) {
+  const el = $(id);
+  const text = formatCO2(grams);
+  const i = text.lastIndexOf(" ");
+  el.textContent = text.slice(0, i) + " ";
+  const unit = document.createElement("small");
+  unit.textContent = text.slice(i + 1) + " CO₂e";
+  el.append(unit);
+}
+
 async function render() {
   if (document.visibilityState !== "visible") return;
 
@@ -114,10 +130,7 @@ async function render() {
 function paint(snap) {
   renderVersions(snap.workerVersion);
 
-  $("open-tabs").textContent = String(snap.openTabs ?? 0);
-  $("cache-note").textContent = snap.fromCache
-    ? `${plural(snap.fromCache, "cache hit")} ignored`
-    : "";
+  $("open-tabs").textContent = plural(snap.openTabs ?? 0, "tab");
 
   $("site").textContent = snap.host || "Not a trackable page";
   $("path").textContent = snap.path || "—";
@@ -138,27 +151,19 @@ function paint(snap) {
   const siteVisits = snap.siteVisits || 0;
   const openTabs = snap.openTabs ?? snap.liveTabs ?? 0;
 
-  /* session hero */
-  $("session-co2").innerHTML =
-    sessionG < 1
-      ? `${(sessionG * 1000).toFixed(1)} <small>mg CO₂e</small>`
-      : `${sessionG.toFixed(3)} <small>g CO₂e</small>`;
+  /* the two headline figures */
+  setBig("page-co2", pageG);
+  $("page-sub").textContent = snap.host ? `${formatBytes(pageBytes)} · ${formatWh(pageBytes)}` : "—";
+  setBig("session-co2", sessionG);
+  $("session-sub").textContent = `${formatBytes(sessionBytes)} · since ${formatSince(snap.sessionSince)}`;
+  $("session-sub").title = `${formatWh(sessionBytes)} · ${plural(openTabs, "open tab")}` +
+    (snap.fromCache ? ` · ${plural(snap.fromCache, "cache hit")} ignored` : "");
 
-  $("session-sub").textContent =
-    `since ${formatSince(snap.sessionSince)} · ` + plural(openTabs, "open tab");
-
-  $("session-tabs").textContent = String(openTabs);
-  $("session-bytes").textContent = formatBytes(sessionBytes);
-  $("session-energy").textContent = formatWh(sessionBytes);
-
-  /* this page */
-  $("page-co2").textContent = formatCO2(pageG);
-  $("site-co2").textContent = formatCO2(siteG);
-  $("site-visits").textContent = siteVisits
-    ? `${plural(siteVisits, "visit")} this window`
-    : "—";
-  $("weight").textContent = formatBytes(pageBytes);
-  $("energy").textContent = formatWh(pageBytes);
+  /* Only when it says more than the page figure: after a second visit. */
+  $("site-line").textContent = snap.host && siteVisits > 1
+    ? `${snap.host} this window: ${formatCO2(siteG)} · ${plural(siteVisits, "visit")}`
+    : "";
+  $("site-line").hidden = !$("site-line").textContent;
 
   paintBreakdown(snap.breakdown, snap.budgetBytes);
   paintMeasure(snap);
@@ -184,7 +189,9 @@ function paint(snap) {
   if (currentRow) currentRow.current = true;
 
   combined.sort((a, b) => b.bytes - a.bytes);
-  const entries = combined.slice(0, 8);
+  const entries = showAll ? combined : combined.slice(0, TOP_SITES);
+  $("show-all").hidden = combined.length <= TOP_SITES;
+  $("show-all").textContent = showAll ? "Show fewer" : `Show all ${combined.length}`;
 
   const list = $("top");
   list.textContent = "";
@@ -239,28 +246,16 @@ function paint(snap) {
   const measuredPages = m.measuredPages || 0;
   const avgReady = Boolean(m.averageReady);
 
-  $("m-pages").textContent = fmtInt(m.pages);
-  $("m-sites").textContent = fmtInt(m.sites);
-
-  $("m-average").textContent =
-    avgReady && m.averageBytes
-      ? `${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))}`
-      : "—";
-
-  $("m-average").title = avgReady
-    ? `${formatBytes(m.averageBytes)} per measured visit`
-    : `Appears at ${M.MIN_MEASURED_PAGES} measured pages — ${measuredPages} so far.`;
-
-  /* The arithmetic, beside the figure it produced, so nobody has to take the
-     README's word for it. */
-  $("m-method").textContent =
-    avgReady && m.averageBytes
-      ? `${formatBytes(m.averageBytes)} per measured visit × ` +
-        `${M.formula(grid, embodied)}. ` +
-        (embodied ? "Operational + embodied energy" : "Operational energy only") +
-        "; CPU work and blocked third parties excluded."
-      : `Average appears at ${M.MIN_MEASURED_PAGES} measured pages — ` +
-        `${measuredPages} so far.`;
+  /* One line; the arithmetic is in the tooltip and in the assessment. */
+  $("m-summary").textContent = !m.pages
+    ? (historyMode === "pages" || historyMode === "sites" ? "No pages recorded yet" : "Page history is off")
+    : `${plural(m.pages, "page")}` +
+      (avgReady && m.averageBytes
+        ? ` · ${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))} a visit`
+        : ` · average at ${M.MIN_MEASURED_PAGES} measured`);
+  $("m-summary").title = avgReady && m.averageBytes
+    ? `${formatBytes(m.averageBytes)} per measured visit × ${M.formula(grid, embodied)}`
+    : `The average appears once ${M.MIN_MEASURED_PAGES} pages are measured; ${measuredPages} so far.`;
 
   $("open-assessment").disabled = !m.pages;
 }
@@ -280,14 +275,12 @@ function fileName(url) {
 function paintBreakdown(b, budgetBytes) {
   const list = $("files");
   list.textContent = "";
-  if (!b || !b.total) {
-    $("split").textContent = "—";
-    $("findings").textContent = "";
-    return;
-  }
+  $("breakdown").hidden = !b || !b.total;
+  if (!b || !b.total) return;
 
   const pct = (n) => Math.round((n / b.total) * 100);
-  $("split").textContent = `${pct(b.sameSiteBytes)}% · ${pct(b.otherDomainBytes)}%`;
+  $("split-own").style.width = `${pct(b.sameSiteBytes)}%`;
+  $("split").textContent = `This site ${pct(b.sameSiteBytes)}% · other domains ${pct(b.otherDomainBytes)}%`;
   $("split").title = b.otherDomains.length
     ? "Largest other domains: " +
       b.otherDomains.map((d) => `${d.host} ${formatBytes(d.bytes)}`).join(", ")
@@ -300,9 +293,9 @@ function paintBreakdown(b, budgetBytes) {
   if (b.heavyImages) notes.push(plural(b.heavyImages, "image") + " over 200 KB");
   if (b.legacyImages) notes.push(plural(b.legacyImages, "JPEG/PNG image") + " that could be AVIF or WebP");
   if (b.fonts.count > 2) notes.push(`${b.fonts.count} font files, ${formatBytes(b.fonts.bytes)}`);
-  $("findings").textContent = notes.length
-    ? "Worth a look: " + notes.join(" · ") + "."
-    : `Heaviest of ${plural(b.files, "file")}:`;
+  $("findings").hidden = !notes.length;
+  $("findings").textContent = notes.length ? "Worth a look: " + notes.join(" · ") + "." : "";
+  $("files-summary").textContent = `Heaviest of ${plural(b.files, "file")}`;
 
   for (const f of b.top) {
     const li = document.createElement("li");
@@ -319,23 +312,21 @@ function paintBreakdown(b, budgetBytes) {
 
 /* --- first and returning visit -------------------------------------------- */
 
-const MEASURE_HINT = $("measure-result").textContent.replace(/\s+/g, " ").trim();
-
 function paintMeasure(snap) {
   $("measure").disabled = !snap.host || snap.measuring;
-  $("measure").textContent = snap.measuring ? "Measuring…" : "Measure first and returning visit";
+  $("measure").textContent = snap.measuring ? "Measuring…" : "Measure caching";
   const m = snap.lastMeasure;
+  const out = $("measure-result");
+  out.hidden = !snap.measuring && !m;
   if (snap.measuring) {
-    $("measure-result").textContent = "Loading the page without the cache, then with it. This takes up to a minute.";
+    out.textContent = "Loading without the cache, then with it…";
   } else if (m) {
     const saved = m.cold > 0 ? Math.round((1 - m.warm / m.cold) * 100) : 0;
-    $("measure-result").textContent =
-      `First visit ${formatBytes(m.cold)} (${formatCO2(M.co2(m.cold, grid, embodied))}) · ` +
-      `returning ${formatBytes(m.warm)} (${formatCO2(M.co2(m.warm, grid, embodied))}). ` +
-      (m.cold > 0 ? `Caching saves ${saved}% for returning visitors.` : "") +
-      (snap.audit ? " Added to the running audit." : "");
-  } else {
-    $("measure-result").textContent = MEASURE_HINT;
+    out.textContent =
+      `First visit ${formatBytes(m.cold)} · returning ${formatBytes(m.warm)}` +
+      (m.cold > 0 ? ` · caching saves ${saved}%` : "") +
+      (snap.audit ? " · added to the audit" : "");
+    out.title = `${formatCO2(M.co2(m.cold, grid, embodied))} first, ${formatCO2(M.co2(m.warm, grid, embodied))} returning`;
   }
 }
 
@@ -351,22 +342,17 @@ $("measure").addEventListener("click", async () => {
 
 /* --- site audit ------------------------------------------------------------ */
 
-const AUDIT_HINT = $("audit-status").textContent.replace(/\s+/g, " ").trim();
-
 function paintAudit(audit, host) {
   const running = Boolean(audit);
   $("audit-start").hidden = running;
   $("audit-stop").hidden = !running;
   $("audit-start").disabled = !host;
-
+  $("audit-status").hidden = !running;
   if (running) {
     $("audit-status").textContent =
-      `Auditing ${audit.host} since ${formatSince(audit.startedAt)} · ` +
-      `${plural(audit.pages, "page")}, ${plural(audit.visits, "visit")}. ` +
-      "Pages are added as you leave them; Stop adds the ones still open." +
-      (audit.truncated ? " The 1,000-page limit has been reached." : "");
-  } else {
-    $("audit-status").textContent = AUDIT_HINT;
+      `Auditing ${audit.host} · ${plural(audit.pages, "page")}, ${plural(audit.visits, "visit")}` +
+      (audit.truncated ? " · 1,000-page limit reached" : "");
+    $("audit-status").title = `Since ${formatSince(audit.startedAt)}. Pages are added as you leave them; Stop adds the ones still open.`;
   }
 }
 
@@ -476,6 +462,7 @@ async function loadSettings() {
 /* "unset" means the user has never been asked: show the notice, record
    nothing until they choose. */
 function showHistory(history) {
+  historyMode = history;
   $("history-notice").hidden = history !== "unset";
   $("history").value = history === "unset" ? "off" : history;
 }

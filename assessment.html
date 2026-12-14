@@ -163,6 +163,10 @@
     word-break: break-word;
   }
   .method .caveat { margin-top: 8px; display: block; color: var(--dim); }
+  .method summary { cursor: pointer; }
+  .method summary .formula { display: inline; margin: 0; padding: 0; background: none; }
+  .rec { cursor: help; }
+  th[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 
   .bar { margin: 8px 0; }
   .bar .barhead {
@@ -295,7 +299,6 @@
   <header>
     <h1>Digital sustainability assessment</h1>
     <p class="subtitle">What the pages measured in this browser weigh, and what that costs.</p>
-    <div class="meta" id="meta">Reading from the extension…</div>
   </header>
 
   <div class="bars-row">
@@ -303,7 +306,7 @@
     <button id="print">Print or save as PDF</button>
     <button id="export-csv" disabled>Download CSV</button>
     <button id="export-json" disabled>Download JSON</button>
-    <button class="danger" id="clear" disabled>Clear recorded pages</button>
+    <button class="danger" id="clear" disabled>Clear page history</button>
   </div>
 
   <div class="controls">
@@ -350,12 +353,10 @@
 
     <div class="scope" id="scope"></div>
 
-    <div class="method" id="method">
-      <strong>How this is worked out.</strong> Estimated from data transferred, not
-      measured from a wall socket.
-      <span class="formula" id="formula">CO₂e = GB × kWh/GB × gCO₂e/kWh</span>
+    <details class="method" id="method">
+      <summary><strong>How it's worked out:</strong> <span class="formula" id="formula">CO₂e = GB × kWh/GB × gCO₂e/kWh</span></summary>
       <span class="caveat" id="caveat"></span>
-    </div>
+    </details>
   </section>
 
   <section>
@@ -364,7 +365,7 @@
   </section>
 
   <section>
-    <h2>Priority opportunities</h2>
+    <h2>What to look at</h2>
     <div id="recs"></div>
   </section>
 
@@ -375,22 +376,18 @@
         <thead>
           <tr>
             <th>Page</th>
-            <th class="num">Last load</th>
-            <th class="num">Avg / visit</th>
-            <th class="num">CO₂e / visit</th>
-            <th class="num">Visits</th>
+            <th class="num" title="The full download on the most recent measured visit">Last load</th>
+            <th class="num" title="Everything the page has transferred ÷ the visits that produced bytes. A cache-served revisit transfers nothing and lowers it.">Avg / visit</th>
+            <th class="num" id="th-co2" title="That average at your grid setting">CO₂e / visit</th>
+            <th class="num" title="Every load, cache hits included">Visits</th>
           </tr>
         </thead>
         <tbody id="pages"></tbody>
       </table>
     </div>
-    <p class="note" id="note-col"></p>
   </section>
 
-  <section>
-    <div class="summary" id="summary"><strong>Summary.</strong> Reading from the extension…</div>
-    <p class="footnote" id="stamp">&nbsp;</p>
-  </section>
+  <p class="footnote" id="stamp">&nbsp;</p>
 
 </div>
 

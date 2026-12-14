@@ -8,7 +8,7 @@
 - **Live breakdown in the panel**: this site vs other domains, the five heaviest files, and flags for large or legacy-format images and font load.
 - Stored one key per audited page; up to 1,000 pages per audit.
 - **Budgets** per audited site: pages over budget are flagged in the report, and the badge turns amber within 20% of the budget and red over it.
-- **Measure first and returning visit** in the panel reloads the page without the cache, then loads it normally, and reports both; an audit keeps them per page. The measuring loads are not recorded as visits.
+- **Measure caching** in the panel reloads the page without the cache, then loads it normally, and reports both; an audit keeps them per page. The measuring loads are not recorded as visits.
 - **Compare with** an earlier audit of the same site: page-by-page change in weight and CO₂e, with averages over the pages in both.
 - **A year of visits**: monthly page views give a yearly CO₂e estimate, with the range caching makes once pages are measured.
 - **Audience mix**: countries and regions with shares give a weighted grid for the report (`src/grids.js`, Ember data via CO2.js).
@@ -63,6 +63,8 @@
 - Tests for the byte merge, the route filter, URL keys and day keys.
 
 ### Changed
+- **The side panel is about half as tall.** This page and this window are two headline figures; the measure and audit tools are one row; explanations moved into tooltips; settings fold away; the assessment is one line. "Show on-page readout" is now "Show badge on pages", and the warning box about the × is gone.
+- **The assessment says less around its numbers.** The closing summary (which repeated the cards) and the column notes are gone; column definitions and each recommendation's reasoning are tooltips; the method collapses to its formula; types under 3% fold into Other. "Priority opportunities" is now "What to look at".
 - `model.js` is the single home of the arithmetic, formatting, URL keys and the average rule; the content script, panel and assessment no longer keep copies.
 - The assessment builds its summary as text, not HTML, since it quotes visited URLs.
 

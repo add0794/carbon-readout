@@ -349,7 +349,7 @@ function withLedger(fn) {
 async function recordPage(st) {
   if (!st.url) return;
 
-  /* Loads made by "Measure first and returning visit" are not visits. The
+  /* Loads made by "Measure caching" are not visits. The
      view left after measuring ("done") is skipped once, then recording
      resumes. */
   if (st.measuring) {

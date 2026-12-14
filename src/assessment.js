@@ -75,13 +75,6 @@ function shortPath(url) {
   }
 }
 
-function shortLabel(url, host) {
-  var h = host || "";
-  var p = shortPath(url);
-  if (!h) return p;
-  return h + (p === "/" ? "/" : p);
-}
-
 /* --- the arithmetic, from model.js -------------------------------------- */
 
 function co2(bytes) {
@@ -219,16 +212,6 @@ function typeTotal() {
 
 /* --- rendering ---------------------------------------------------------- */
 
-/* Bold lead, plain rest, as text: the summary quotes visited URLs, which must
-   never be parsed as HTML. */
-function setLead(el, lead, rest) {
-  var strong = document.createElement("strong");
-  strong.textContent = lead;
-  el.textContent = "";
-  el.appendChild(strong);
-  el.appendChild(document.createTextNode(rest ? " " + rest : ""));
-}
-
 function setCard(el, value, unit) {
   if (value === null || value === undefined) {
     el.className = "v missing";
@@ -244,6 +227,7 @@ function renderScope(agg) {
   var label = periodDays ? "Last " + periodDays + " days" : "All time";
 
   if (!agg.pages) {
+    el.hidden = false;
     el.innerHTML =
       "<strong>" + label + "</strong> · nothing recorded yet. " +
       (historyMode === "pages" || historyMode === "sites"
@@ -254,41 +238,25 @@ function renderScope(agg) {
     return;
   }
 
-  var parts = [
-    "<strong>" + label + "</strong>",
-    fmtInt(agg.pages) + (agg.pages === 1 ? " page" : " pages"),
-    fmtInt(agg.sites) + (agg.sites === 1 ? " website" : " websites"),
-    fmtInt(agg.visits) + (agg.visits === 1 ? " visit" : " visits")
-  ];
-
-  var html = parts.join(" · ");
+  /* The cards carry the counts; this line appears only for exceptions. */
+  var notes = [];
 
   /* A phrase that names no cause reads as breakage. Name the cause, and keep
      the count in the sentence rather than in grey text below it. */
   if (agg.unmeasuredPages > 0) {
-    html +=
-      '<br /><span class="pending pending-strong">' +
-      fmtInt(agg.unmeasuredPages) +
-      (agg.unmeasuredPages === 1
-        ? " page transferred nothing measurable"
-        : " pages transferred nothing measurable") +
-      " and " +
-      (agg.unmeasuredPages === 1 ? "is" : "are") +
-      " excluded from the average — usually a page served from cache." +
-      "</span>";
+    notes.push(fmtInt(agg.unmeasuredPages) +
+      (agg.unmeasuredPages === 1 ? " page" : " pages") +
+      " served entirely from cache, left out of the average");
   }
 
   if (agg.openPages > 0) {
-    html +=
-      '<br /><span class="pending">' +
-      fmtInt(agg.openPages) +
-      (agg.openPages === 1 ? " page is" : " pages are") +
-      " still open, contributing " + fmtBytes(agg.openBytes) +
-      " so far. Those figures move until you navigate away or close the tab." +
-      "</span>";
+    notes.push(fmtInt(agg.openPages) +
+      (agg.openPages === 1 ? " page" : " pages") +
+      " still open (" + fmtBytes(agg.openBytes) + " so far)");
   }
 
-  el.innerHTML = html;
+  el.textContent = notes.join(" · ");
+  el.hidden = !notes.length;
 }
 
 function renderMethod() {
@@ -303,10 +271,9 @@ function renderMethod() {
       : ", embodied energy excluded (the panel switch adds " + M.KWH_EMB + ")") +
     "; grid intensity " + fmtInt(grid) + " gCO₂e/kWh" +
     (custom ? " (your setting)" : " (" + M.GRID_SOURCE + ")") +
-    ". Boundary: " + (embodied ? "operational and embodied energy" : "operational energy only") +
-    ". CPU and GPU work, green hosting, streaming without a stated size, and " +
-    "bytes from blocked or unmeasured third parties are excluded, so real " +
-    "figures are likely higher.";
+    ". Estimated from data transferred, not measured at the socket. CPU and " +
+    "GPU work, green hosting, streaming without a stated size, and bytes from " +
+    "blocked third parties are left out, so real figures are likely higher.";
 }
 
 function renderTypeBars() {
@@ -324,10 +291,17 @@ function renderTypeBars() {
     return;
   }
 
-  TYPE_ORDER
-    .filter(function (t) { return types[t]; })
-    .map(function (t) { return { t: t, bytes: types[t], share: types[t] / total }; })
-    .sort(function (a, b) { return b.bytes - a.bytes; })
+  /* Types under 3% of bytes fold into one "Other" bar. */
+  var rows = [], small = 0;
+  TYPE_ORDER.forEach(function (t) {
+    if (!types[t]) return;
+    if (types[t] / total < 0.03 || t === "other") small += types[t];
+    else rows.push({ t: t, bytes: types[t], share: types[t] / total });
+  });
+  rows.sort(function (a, b) { return b.bytes - a.bytes; });
+  if (small) rows.push({ t: "other", bytes: small, share: small / total });
+
+  rows
     .forEach(function (r, idx) {
       var wrap = document.createElement("div");
       wrap.className = "bar";
@@ -471,16 +445,14 @@ function renderRecs(agg) {
     title.className = "title";
     title.textContent = it.title;
 
-    var why = document.createElement("div");
-    why.className = "why";
-    why.textContent = it.why;
+    /* The reasoning is a hover away; the card says what and how much. */
+    div.title = it.why;
 
     var impact = document.createElement("div");
     impact.className = "impact";
     impact.textContent = it.impact;
 
     body.appendChild(title);
-    body.appendChild(why);
     body.appendChild(impact);
 
     var tag = document.createElement("span");
@@ -598,31 +570,9 @@ function renderPages() {
   });
 }
 
-/* The tester inferred "Last load" and "Avg / visit" unaided and asked only for
-   a line on the third. All three are defined here, and the middle one must
-   describe the rule the code actually applies. */
 function renderDefinitions() {
-  $("note-col").textContent =
-    "Last load — the full download on the most recent measured visit. " +
-    "Avg / visit — everything the page has transferred ÷ the visits that " +
-    "produced bytes; a cache-served revisit transfers nothing and lowers it. " +
-    "CO₂e / visit — that average at your grid setting, " +
-    (embodied ? "operational + embodied energy." : "operational energy only.") +
-    " Visits — every load, cache hits included.";
-}
-
-/* The label agrees with the noun. "JavaScript accounts", "Images account". */
-function typeShareSentence(types, total) {
-  var topType = Object.keys(types).sort(function (a, b) {
-    return types[b] - types[a];
-  })[0];
-  if (!topType || !total) return "";
-
-  var label = TYPE_LABEL[topType] || topType;
-  var pct = ((types[topType] / total) * 100).toFixed(0);
-  var isPlural = /s$/.test(label);
-  return label + (isPlural ? " account for " : " accounts for ") + pct +
-    "% of measured bytes. ";
+  $("th-co2").title = "That average at your grid setting, " +
+    (embodied ? "operational + embodied energy" : "operational energy only");
 }
 
 function render() {
@@ -658,69 +608,12 @@ function render() {
   $("export-csv").disabled = !agg.pages;
   $("export-json").disabled = !agg.pages;
 
-  /* SUMMARY */
-  var summary = $("summary");
-
-  if (!agg.pages) {
-    setLead(summary, "Nothing recorded yet.",
-      "Open a few sites, then leave them — a page is recorded when you " +
-      "navigate away from it or close its tab.");
-  } else if (!agg.measuredPages) {
-    setLead(summary,
-      fmtInt(agg.pages) + " pages across " + fmtInt(agg.sites) +
-      " websites, " + fmtInt(agg.visits) + " visits.",
-      "None of those loads transferred a measurable payload — usually a cache " +
-      "hit — so there is no average weight to report.");
-  } else {
-    var heaviest = merged.slice().sort(function (a, b) {
-      var av = a.visits ? (a.bytesTotal + a.openBytes) / a.visits : 0;
-      var bv = b.visits ? (b.bytesTotal + b.openBytes) / b.visits : 0;
-      return bv - av;
-    })[0];
-
-    var types = byType();
-    var total = typeTotal();
-
-    var lead = avgReady
-      ? "a visit averages " + fmtBytes(agg.averageBytes) + " — about " +
-        fmtMass(perView) + " of CO₂e at " + fmtInt(grid) + " gCO₂e/kWh."
-      : "the average appears once " + M.MIN_MEASURED_PAGES +
-        " pages have been measured (" + fmtInt(agg.measuredPages) + " so far).";
-
-    setLead(summary,
-      "Across " + fmtInt(agg.visits) + " visits to " +
-      fmtInt(agg.measuredPages) + " measured pages on " +
-      fmtInt(agg.sites) + " websites, " + lead,
-      "A page whose loads all came from cache contributes no bytes and no " +
-      "divisor, so it cannot pull the average down. " +
-      (agg.openPages
-        ? "Includes " + fmtInt(agg.openPages) +
-          (agg.openPages === 1 ? " page" : " pages") +
-          " still open, so it will move as those tabs fetch more. "
-        : "") +
-      (agg.unmeasuredPages
-        ? fmtInt(agg.unmeasuredPages) + " further " +
-          (agg.unmeasuredPages === 1 ? "page" : "pages") +
-          " never produced a byte figure and " +
-          (agg.unmeasuredPages === 1 ? "is" : "are") + " excluded. "
-        : "") +
-      typeShareSentence(types, total) +
-      (heaviest
-        ? "The heaviest page per visit is " +
-          shortLabel(heaviest.url, heaviest.host) + " at " +
-          fmtBytes((heaviest.bytesTotal + heaviest.openBytes) /
-            (heaviest.visits || 1)) + "."
-        : ""));
-  }
-
-  /* META */
-  $("meta").textContent = agg.pages
-    ? (periodDays ? "Last " + periodDays + " days" : "All time") +
-      " · " + fmtInt(grid) + " gCO₂e/kWh" +
-      (embodied ? " · operational + embodied" : " · operational only") +
-      (agg.openPages ? " · includes " + fmtInt(agg.openPages) + " open" : "") +
-      (workerVersion ? " · worker " + workerVersion : "")
-    : "No pages recorded yet · " + fmtDay(Date.now());
+  /* Settings and version, once, at the foot. */
+  $("stamp").textContent =
+    (periodDays ? "Last " + periodDays + " days" : "All time") +
+    " · " + fmtInt(grid) + " gCO₂e/kWh" +
+    (embodied ? " · operational + embodied" : " · operational only") +
+    (workerVersion ? " · extension " + workerVersion : "");
 
   renderTypeBars();
   renderRecs(agg);

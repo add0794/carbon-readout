@@ -35,7 +35,7 @@ This history is stored in the browser's local extension storage, on your device 
 
 **Site settings (only for sites you audit).** A page-weight budget, monthly page views, where visitors are, and the green-hosting result, entered in the audit report and stored locally until you delete the audit's site settings or remove the extension.
 
-**First and returning visit.** **Measure first and returning visit** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your page history.
+**First and returning visit.** **Measure caching** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your page history.
 
 **Settings.** Your grid intensity, energy options and history choices, stored locally.
 
@@ -45,7 +45,7 @@ In the side panel (⌘⇧E or Ctrl+Shift+E):
 
 - **Page history:** Off, Full addresses, or Sites only.
 - **Delete history after:** 30 days, 90 days, 1 year, or never.
-- **Clear recorded pages:** deletes the page history immediately.
+- **Clear page history:** deletes the page history immediately.
 - **Start audit / Stop audit:** records one site's pages; **Delete audit** in the report removes an audit.
 - **Reset this window's session:** clears the session totals.
 
