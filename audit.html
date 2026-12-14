@@ -54,6 +54,24 @@
   .empty { color: var(--muted); padding: 24px 0; }
   .note { color: var(--dim); font-size: 12px; margin-top: 8px; }
   [hidden] { display: none !important; }
+  .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; }
+  .settings label, .settings .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+  .settings .in { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .settings .hint { color: var(--dim); font-size: 11.5px; }
+  input[type="number"] {
+    background: var(--card2); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 7px; padding: 5px 8px; font: inherit; font-size: 13px; width: 120px;
+  }
+  .mix { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .mix input { width: 70px; }
+  .mix button { padding: 3px 8px; }
+  .big { font-size: 20px; font-weight: 650; margin: 0; font-variant-numeric: tabular-nums; }
+  .big .unit { font-size: 13px; color: var(--muted); font-weight: 400; }
+  td.over, td.worse { color: var(--bad); }
+  td.better { color: var(--accent); }
+  td.near { color: var(--warn); }
+  .settings button { align-self: flex-start; }
+  @media (max-width: 720px) { .settings { grid-template-columns: 1fr; } }
   @media (max-width: 720px) { .cards { grid-template-columns: repeat(2, 1fr); } }
   @media print {
     body { background: #fff; color: #111; padding: 0; }
@@ -70,6 +88,7 @@
 
   <div class="bar">
     <select id="pick" aria-label="Choose an audit"></select>
+    <select id="compare" aria-label="Compare with another audit"></select>
     <button id="print">Print or save as PDF</button>
     <button id="export-csv">Download CSV</button>
     <button id="export-json">Download JSON</button>
@@ -92,6 +111,53 @@
       </div>
     </section>
 
+    <section id="compare-section" hidden>
+      <h2 id="compare-title">Compared with</h2>
+      <div class="cards">
+        <div class="card"><div class="k">Average per visit, before</div><div class="v" id="cmp-before">—</div><div class="f" id="cmp-before-f"></div></div>
+        <div class="card"><div class="k">Average per visit, now</div><div class="v" id="cmp-after">—</div><div class="f" id="cmp-after-f"></div></div>
+        <div class="card"><div class="k">Change</div><div class="v" id="cmp-change">—</div><div class="f" id="cmp-change-f"></div></div>
+        <div class="card"><div class="k">Pages in both</div><div class="v" id="cmp-matched">—</div><div class="f" id="cmp-matched-f"></div></div>
+      </div>
+      <table style="margin-top:12px">
+        <thead><tr><th>Page</th><th class="num">Before</th><th class="num">Now</th><th class="num">Change</th><th class="num">CO₂e change / visit</th></tr></thead>
+        <tbody id="cmp-rows"></tbody>
+      </table>
+      <p class="note">Averages compare only pages measured in both audits, so adding or dropping pages does not move them. Both audits are shown at this page's grid and settings.</p>
+    </section>
+
+    <section>
+      <h2>This site's settings</h2>
+      <div class="settings">
+        <label>Page budget
+          <span class="in"><input type="number" id="budget" min="0" step="50" placeholder="none" /> KB</span>
+          <span class="hint">Pages over it are flagged here, and the on-page badge turns amber near it and red over it.</span>
+        </label>
+        <label>Page views a month
+          <span class="in"><input type="number" id="views" min="0" step="1000" placeholder="e.g. 50000" /></span>
+          <span class="hint">From your analytics. Used for the yearly estimate.</span>
+        </label>
+        <div class="field">
+          <span>Where visitors are</span>
+          <div id="audience"></div>
+          <button id="audience-add" type="button">Add a country or region</button>
+          <span class="hint" id="audience-hint">Operational emissions happen where visitors' devices and networks are. Without a mix, your grid setting is used.</span>
+        </div>
+        <div class="field">
+          <span>Green hosting</span>
+          <span id="green-status">Not checked.</span>
+          <button id="green-check" type="button">Check green hosting</button>
+          <span class="hint">Sends this site's hostname, and nothing else, to the Green Web Foundation. A verified green host removes data-centre operational emissions, as the model specifies.</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="annual-section" hidden>
+      <h2>A year of visits</h2>
+      <p class="big" id="annual"></p>
+      <p class="note" id="annual-note"></p>
+    </section>
+
     <section>
       <h2>What to fix first</h2>
       <div id="findings"></div>
@@ -102,7 +168,7 @@
       <table>
         <thead><tr>
           <th>Page</th><th class="num">Last load</th><th class="num">Avg / visit</th>
-          <th class="num">CO₂e / visit</th><th class="num">Other domains</th><th class="num">Visits</th>
+          <th class="num">CO₂e / visit</th><th class="num">First · returning</th><th class="num">Other domains</th><th class="num">Visits</th>
         </tr></thead>
         <tbody id="pages"></tbody>
       </table>
@@ -113,6 +179,7 @@
   </div>
 </div>
 <script src="src/model.js"></script>
+<script src="src/grids.js"></script>
 <script src="src/audit.js"></script>
 </body>
 </html>

@@ -47,7 +47,7 @@ Two sources report file sizes, and one rule resolves them.
 
 ### Source A: Resource Timing
 
-`performance.getEntriesByType("resource")[]` in each frame gives `transferSize`: the true compressed size on the wire, headers included. This is the most accurate measurement available.
+`performance.getEntriesByType("resource")[]` in each frame gives `transferSize`: the true compressed size of the body on the wire, plus the headers. Chrome does not report the headers' real size: it adds a fixed 300 bytes to every response. Real headers are often 500 bytes to 2 KB, so Chrome's figure runs a few per cent low on most sites.
 
 It is only populated in two cases:
 
@@ -56,7 +56,7 @@ It is only populated in two cases:
 
 ### Source B: `webRequest`
 
-`chrome.webRequest.onCompleted` reports `Content-Length` for every completed request, including cross-origin assets, iframes and workers. This is the **uncompressed** body size, so for gzipped HTML, CSS and JavaScript it overstates what actually crossed the network.
+`chrome.webRequest.onCompleted` reports `Content-Length` and the response headers for every completed request, including cross-origin assets, iframes and workers. `Content-Length` is the **uncompressed** body size, so for gzipped HTML, CSS and JavaScript it overstates what actually crossed the network. The headers are counted at their real size, written out as HTTP/1.1 would send them.
 
 ### The resolution rule
 
@@ -65,6 +65,7 @@ It is only populated in two cases:
 | URL measured by Resource Timing | `transferSize` (exact) |
 | URL only seen by `webRequest` | `Content-Length` (an overestimate) |
 | Both, arriving in that order | `transferSize` replaces the estimate, even downward |
+| Both, and Chrome's 300-byte header figure | the 300 bytes are replaced by the headers' real size, whichever report arrives first |
 
 Three refinements apply:
 
@@ -76,7 +77,30 @@ Three refinements apply:
 
 ### Consequences
 
-Pages that load scripts from many third parties will read **high**, because most of those requests fall back to uncompressed size. Streaming media and server-sent events will read **low**, because such responses often carry no `Content-Length` at all.
+Pages that load scripts from many third parties will read **high**, because most of those requests fall back to uncompressed size. Streaming media and server-sent events will read **low**, because such responses often carry no `Content-Length` at all. Over HTTP/2 and HTTP/3, headers are compressed on the wire, so counting them at their written-out size reads slightly **high**.
+
+### Calibration against Chrome DevTools
+
+`tools/calibrate.js` loads sites in headless Chrome with the extension installed and compares its total for each page with the sum of DevTools' `encodedDataLength` for the same load: the figure the Network panel calls "transferred". It counts cross-site iframes, loads from an empty cache, and restarts the count when the top-level document changes, as the extension does.
+
+On 14 December 2026, across 20 public sites (news, government, documentation, retail and software home pages):
+
+| | Before the header correction | After |
+|---|---|---|
+| Median, extension ÷ DevTools | 97.0% | 100.3% |
+| Within 2% | 4 | 6 |
+| Within 5% | 9 | 13 |
+| Within 10% | 16 | 16 |
+| Range | 85.1–111.0% | 87.4–113.4% |
+
+The largest differences have known causes:
+- **GitHub, 113%:** a video still streaming when the count was taken. The extension had counted it; DevTools counts a request only once it finishes.
+- **Stack Overflow, 87%:** headless Chrome was shown a bot check that reloads itself.
+- **Booking and NASA, 89% and 92%:** long-running media and polling requests.
+
+On the local test site in `tools/e2e.js`, whose files are a known size, the extension's total is within 0.1% of DevTools'.
+
+Sites change daily, so these figures are a snapshot of how the counting compares with the browser's, not of the sites themselves. Rerun the script to check a build.
 
 ---
 
@@ -197,9 +221,9 @@ Read this before quoting a figure publicly.
 
 **CPU and GPU work.** There is no term for it. A page that runs heavy JavaScript costs more in reality than its bytes imply, and this model cannot see that. GreenFrame, which instruments a real browser, will report higher for exactly this reason.
 
-**Green hosting.** The full model multiplies data-centre *operational* emissions by (1 − green hosting factor), with the factor 1 for a host verified by the Green Web Foundation; embodied emissions are not adjusted. That term is at most 0.055 of the 0.194 kWh/GB, so a verified host would read up to about 28% lower. Carbon Readout does not check hosts, because doing so would send every site you visit to an outside service, so such sites are charged the grid average and their figure is conservative.
+**Green hosting, except for sites you audit.** The full model multiplies data-centre *operational* emissions by (1 − green hosting factor), with the factor 1 for a host verified by the Green Web Foundation; embodied emissions are not adjusted. That term is 0.055 of the 0.194 kWh/GB, so a verified host reads about 28% lower on operational energy alone. Carbon Readout does not check every site you visit, because that would send each one to an outside service; those sites are charged the grid average, so their figure is conservative. For a site you audit, **Check green hosting** asks the Green Web Foundation about that one host, and a verified green host is then charged 0.139 kWh/GB, there and on the badge, as CO2.js does.
 
-**New versus returning visitors.** To estimate a page view without measuring it, the model blends a first visit with a return visit through a new-visitor ratio, a return-visitor ratio and a data-cache ratio, for which it gives no defaults. Carbon Readout needs none of them: it measures what actually crossed the network on each visit, so a cache-served return visit is counted as the small transfer it really was.
+**New versus returning visitors.** To estimate a page view without measuring it, the model blends a first visit with a return visit through a new-visitor ratio, a return-visitor ratio and a data-cache ratio, for which it gives no defaults. Carbon Readout needs none of them: it measures what actually crossed the network on each visit, so a cache-served return visit is counted as the small transfer it really was. **Measure first and returning visit** in the side panel measures both ends directly: the page reloaded without the cache, then loaded normally. An audit's yearly estimate uses those two figures as its range.
 
 **Time-of-day grid variation.** One annual average, as noted in section 4.
 
@@ -227,14 +251,38 @@ Given a page's transferred size and your grid intensity:
 grams CO₂e = (bytes ÷ 1,000,000,000) × 0.194 × grid intensity
 ```
 
-Add 0.106 to the 0.194 for the embodied-inclusive figure.
+Add 0.106 × 458 (the global grid, whatever your own) for the embodied-inclusive figure. For a verified green host, use 0.139 in place of 0.194.
 
 The panel's **Bytes** row gives the size the extension used, so any reported number can be checked against this formula directly. If the two disagree, one of the settings — grid intensity or the embodied switch — was changed after the figure was rendered.
 
 ---
 
+## 10. Site audits
+
+**Audience grid.** Operational emissions happen where visitors' devices and networks are, so an audit can use a mix of countries and regions instead of one grid figure. Each share weights that place's average grid intensity, and the report uses the weighted figure for every number on it. Embodied energy stays at the global grid.
+- **Source of the table:** `src/grids.js` holds 59 entries (world regions and major countries), taken from Ember's annual averages as shipped in CO2.js 0.19.0, mostly for 2024.
+- **The table's world figure is 473,** where the default of 458 is Ember's 2025 world figure. An audience of "World" therefore reads about 3% higher than the default; that is the difference between the two years.
+
+**Yearly estimate.**
+- **Default:** the audit's average bytes per visit × monthly page views × 12, at the audit's grid.
+- **With first and returning visits measured:** the range runs from every view being a returning visit to every view being a first visit.
+
+It is meant for following a site over time, not as a figure to report on its own.
+
+**Budgets.** A budget applies to a page's measured transfer on its last load, in decimal kilobytes. The badge turns amber at 80% of it and red over it.
+
+**Before and after.** Two audits are matched page by page by address. The headline averages use only pages measured in both, so adding or dropping pages does not move them. Both audits are shown at the current report's grid and settings, so a change in settings is never mistaken for a change in the site.
+
+**Cross-check with CO2.js.** `tools/crosscheck.js` compares this extension's arithmetic with CO2.js 0.19.0, the Green Web Foundation's implementation of the same model. The comparison covers four page sizes, five grid intensities, and green hosting on and off, segment by segment.
+- **Operational:** all figures agree within 0.01%, including the green-hosting rule.
+- **Embodied:** agrees exactly once CO2.js's fixed 494 gCO₂e/kWh is replaced by this extension's 458.
+
+---
+
 ## Sources
 
+- **CO2.js** — the Green Web Foundation's implementation of the model, used for the cross-check and for the audience grid table (Ember data, CC BY 4.0). <https://www.thegreenwebfoundation.org/co2-js/>
+- **Green Web Foundation Greencheck API** — the green-hosting check. <https://developers.thegreenwebfoundation.org/api/greencheck/v3/check-single-domain/>
 - **Sustainable Web Design Model v4** — methodology and constants. Wholegrain Digital, Mightybytes, Footsprint, EcoPing, Green Web Foundation. <https://sustainablewebdesign.org/estimating-digital-emissions/>
 - **IEA (2022)** — electricity consumption for data centres and networks. <https://www.iea.org/energy-system/buildings/data-centres-and-data-transmission-networks>
 - **Malmodin et al. (2023)** — user device energy and the embodied split. <https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4424264>

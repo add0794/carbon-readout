@@ -19,7 +19,8 @@ const {
   co2, kwhPerGb, summariseLedger, MIN_MEASURED_PAGES,
   mergeEntry, freshEntries, urlKeyOf, hostOf, dayKey, RECOUNT_AFTER_MS,
   DEFAULT_GRID, siteKeyOf, toSites, retain,
-  sameSite, analysePage, summariseAudit
+  sameSite, analysePage, summariseAudit,
+  weightedGrid, budgetStatus, annualEstimate, compareAudits, headerBytes
 } = ctx.CR_MODEL;
 
 /* --- 1. the arithmetic a tester checked by hand -------------------------
@@ -291,4 +292,71 @@ test("an audit averages measured visits and de-duplicates files", () => {
   assert.equal(s.heavyImageCount, 1, "one image on two pages");
   assert.equal(s.heavyImages[0].pages, 2);
   assert.equal(s.otherDomains[0].bytes, 300000);
+});
+
+/* --- 14. for site owners ------------------------------------------------- */
+
+test("green hosting removes data-centre operational energy only", () => {
+  const grey = co2(1e9, 458, false, false);
+  const green = co2(1e9, 458, false, true);
+  assert.equal(Math.round((grey - green) * 1000) / 1000, Math.round(0.055 * 458 * 1000) / 1000);
+  const embodiedGrey = co2(1e9, 458, true, false) - grey;
+  const embodiedGreen = co2(1e9, 458, true, true) - green;
+  assert.equal(embodiedGreen, embodiedGrey, "embodied energy is unchanged");
+});
+
+test("an audience mix weights each grid by its share", () => {
+  assert.equal(weightedGrid([{ g: 400, share: 60 }, { g: 200, share: 40 }]), 320);
+  assert.equal(weightedGrid([{ g: 400, share: 3 }, { g: 200, share: 2 }]), 320, "shares need not add up to 100");
+  assert.equal(weightedGrid([]), null);
+  assert.equal(weightedGrid([{ g: 400, share: 0 }]), null);
+});
+
+test("budgets: within, within 20%, over", () => {
+  assert.equal(budgetStatus(500, 1000), "ok");
+  assert.equal(budgetStatus(800, 1000), "near");
+  assert.equal(budgetStatus(1001, 1000), "over");
+  assert.equal(budgetStatus(1001, 0), null, "no budget");
+  assert.equal(budgetStatus(0, 1000), null, "nothing measured");
+});
+
+test("the annual estimate scales a visit by a year of views", () => {
+  const a = annualEstimate(2e6, 10000, 458, false, false);
+  assert.equal(a.views, 120000);
+  assert.equal(Math.round(a.grams), Math.round(co2(2e6, 458) * 120000));
+  const r = annualEstimate(2e6, 10000, 458, false, false, 3e6, 5e5);
+  assert.ok(r.low < r.grams && r.grams < r.high, "range from all-returning to all-first");
+  assert.equal(annualEstimate(2e6, 0, 458), null);
+});
+
+test("comparing audits matches pages and averages only pages in both", () => {
+  const p = (url, bytes, visits = 1) => ({ url, bytesTotal: bytes, visits });
+  const c = compareAudits(
+    [p("https://a.test/", 2000), p("https://a.test/old", 9000)],
+    [p("https://a.test/", 1000), p("https://a.test/new", 5000)]
+  );
+  assert.equal(c.matched, 1);
+  assert.equal(c.beforeAverage, 2000);
+  assert.equal(c.afterAverage, 1000);
+  const by = Object.fromEntries(c.rows.map((r) => [r.url, r.status]));
+  assert.equal(by["https://a.test/"], "both");
+  assert.equal(by["https://a.test/old"], "gone");
+  assert.equal(by["https://a.test/new"], "new");
+});
+
+test("header size counts each header line, the status line and the blank line", () => {
+  const n = headerBytes("HTTP/1.1 200 OK", [
+    { name: "Content-Type", value: "text/html" },
+    { name: "Content-Length", value: "1234" }
+  ]);
+  assert.equal(n, "HTTP/1.1 200 OK".length + 4 + (12 + 9 + 4) + (14 + 4 + 4));
+});
+
+test("Chrome's fixed 300-byte header estimate is recognised", () => {
+  const [a, b] = freshEntries([
+    { name: "https://a.test/x.js", startTime: 5, transferSize: 1300, encodedBodySize: 1000 },
+    { name: "https://a.test/y.js", startTime: 5, transferSize: 1450, encodedBodySize: 1000 }
+  ], 0);
+  assert.equal(a.fixedHeader, true);
+  assert.equal(b.fixedHeader, false);
 });

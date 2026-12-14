@@ -160,7 +160,8 @@ function paint(snap) {
   $("weight").textContent = formatBytes(pageBytes);
   $("energy").textContent = formatWh(pageBytes);
 
-  paintBreakdown(snap.breakdown);
+  paintBreakdown(snap.breakdown, snap.budgetBytes);
+  paintMeasure(snap);
   paintAudit(snap.audit, snap.host);
 
   /* by site: committed pages plus whatever is open right now. The visit count
@@ -276,7 +277,7 @@ function fileName(url) {
   }
 }
 
-function paintBreakdown(b) {
+function paintBreakdown(b, budgetBytes) {
   const list = $("files");
   list.textContent = "";
   if (!b || !b.total) {
@@ -293,6 +294,9 @@ function paintBreakdown(b) {
     : "Everything came from this site.";
 
   const notes = [];
+  const budget = M.budgetStatus(b.total, budgetBytes);
+  if (budget === "over") notes.push(`over its ${formatBytes(budgetBytes)} budget by ${formatBytes(b.total - budgetBytes)}`);
+  else if (budget === "near") notes.push(`within 20% of its ${formatBytes(budgetBytes)} budget`);
   if (b.heavyImages) notes.push(plural(b.heavyImages, "image") + " over 200 KB");
   if (b.legacyImages) notes.push(plural(b.legacyImages, "JPEG/PNG image") + " that could be AVIF or WebP");
   if (b.fonts.count > 2) notes.push(`${b.fonts.count} font files, ${formatBytes(b.fonts.bytes)}`);
@@ -312,6 +316,38 @@ function paintBreakdown(b) {
     list.append(li);
   }
 }
+
+/* --- first and returning visit -------------------------------------------- */
+
+const MEASURE_HINT = $("measure-result").textContent.replace(/\s+/g, " ").trim();
+
+function paintMeasure(snap) {
+  $("measure").disabled = !snap.host || snap.measuring;
+  $("measure").textContent = snap.measuring ? "Measuring…" : "Measure first and returning visit";
+  const m = snap.lastMeasure;
+  if (snap.measuring) {
+    $("measure-result").textContent = "Loading the page without the cache, then with it. This takes up to a minute.";
+  } else if (m) {
+    const saved = m.cold > 0 ? Math.round((1 - m.warm / m.cold) * 100) : 0;
+    $("measure-result").textContent =
+      `First visit ${formatBytes(m.cold)} (${formatCO2(M.co2(m.cold, grid, embodied))}) · ` +
+      `returning ${formatBytes(m.warm)} (${formatCO2(M.co2(m.warm, grid, embodied))}). ` +
+      (m.cold > 0 ? `Caching saves ${saved}% for returning visitors.` : "") +
+      (snap.audit ? " Added to the running audit." : "");
+  } else {
+    $("measure-result").textContent = MEASURE_HINT;
+  }
+}
+
+$("measure").addEventListener("click", async () => {
+  const tabId = await activeTabId();
+  $("measure").disabled = true;
+  const p = chrome.runtime.sendMessage({ type: "measure-page", tabId });
+  setTimeout(render, 300);
+  const res = await p.catch(() => null);
+  if (!res?.ok) window.alert(res?.error || "Could not measure this page.");
+  render();
+});
 
 /* --- site audit ------------------------------------------------------------ */
 

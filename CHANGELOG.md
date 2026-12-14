@@ -7,6 +7,18 @@
 - **Audit report** (`audit.html`): headline cards, a "what to fix first" list (large images, other-domain share and the largest other domains, JPEG/PNG that could be AVIF/WebP, font count, heaviest files across the site), and every page with its ten heaviest files. Prints, and downloads as CSV or JSON with the method and settings.
 - **Live breakdown in the panel**: this site vs other domains, the five heaviest files, and flags for large or legacy-format images and font load.
 - Stored one key per audited page; up to 1,000 pages per audit.
+- **Budgets** per audited site: pages over budget are flagged in the report, and the badge turns amber within 20% of the budget and red over it.
+- **Measure first and returning visit** in the panel reloads the page without the cache, then loads it normally, and reports both; an audit keeps them per page. The measuring loads are not recorded as visits.
+- **Compare with** an earlier audit of the same site: page-by-page change in weight and CO₂e, with averages over the pages in both.
+- **A year of visits**: monthly page views give a yearly CO₂e estimate, with the range caching makes once pages are measured.
+- **Audience mix**: countries and regions with shares give a weighted grid for the report (`src/grids.js`, Ember data via CO2.js).
+- **Check green hosting** asks the Green Web Foundation about the audited site's host, on request only; a verified green host drops data-centre operational emissions, as SWD v4 and CO2.js specify. Firefox declares this as optional data collection and asks first.
+
+### Tools
+- `tools/journey.js`: loads a journey of pages in headless Chrome and reports weight and CO₂e with the extension's own model; exits 1 over budget, for deploy pipelines.
+- `tools/e2e.js`: loads the built extension in headless Chrome against a local test site of known sizes and checks counting, the badge, consent, audits, measurement, budgets and the extension pages.
+- `tools/calibrate.js`: compares the extension's byte counts with Chrome DevTools on public sites. Median 100.3% across 20 sites.
+- `tools/crosscheck.js`: compares the carbon arithmetic with CO2.js 0.19.0; 120 of 120 checks agree.
 
 ### Method
 - **Default grid is 458 gCO₂e/kWh**, Ember's 2025 world average, replacing 494 (Ember 2022, still the Sustainable Web Design Model's own default). Figures read about 8% lower than tools that keep 494. The source is named in the assessment and the export.
@@ -21,6 +33,8 @@
 - `PRIVACY.md`: a privacy policy for the store listings (date and contact to fill in).
 
 ### Fixed
+- **A navigation could begin twice, and a reload be missed, with page history on.** The new view was set up only after the page being left had been written to the ledger, and the new document's first message could arrive in between. Found by the browser test.
+- **Headers are counted at their real size.** Chrome reports every response's headers as 300 bytes; the real headers from `webRequest` now replace that figure. In calibration this moved the median from 97.0% to 100.3% of DevTools.
 - **Single-page apps re-charged earlier routes.** A route change cleared `seen`, so every Resource Timing entry still in the buffer was reported again and charged to the new route, along with the document download. A `startTime` watermark now excludes earlier routes; the document download counts once.
 - **A page was still recorded twice on navigation.** `tabs.onUpdated` began the view and the document's `hello` began it again, recording a partial visit. The `hello` now claims a view `tabs.onUpdated` began.
 - **Ledger writes were lost.** `recordPage` read, changed and wrote the whole ledger with no ordering, so closing a window kept only the last tab's write. Writes (and Clear) now run one at a time.

@@ -28,6 +28,15 @@ Press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side
 
 **For a site you build or run, use a site audit.** In the panel, press **Start audit** on that site, browse its pages and journeys — logged-in areas and single-page apps included, which URL-based checkers cannot reach — then **Stop audit**. The report shows each page's weight and CO₂e, its ten heaviest files, how much comes from other domains (analytics, tag managers, embeds, CDNs), images over 200 KB, JPEG/PNG files that could be AVIF or WebP, and font load, with a "what to fix first" list. It prints and downloads as CSV or JSON. The panel's **This page** section shows the same breakdown live for whatever page you are on.
 
+The report also holds the site's own settings and what follows from them:
+
+- **Budget.** Set a page-weight budget: pages over it are flagged in the report, and the badge turns amber within 20% of it and red over it on that site.
+- **First and returning visits.** **Measure first and returning visit** in the panel loads a page without and then with the cache, so you see what caching saves; an audit keeps the figures for each page.
+- **Before and after.** Run a second audit after a change and **Compare with** the first: page-by-page change in weight and CO₂e, averaged over the pages in both.
+- **A year of visits.** Enter monthly page views for a yearly CO₂e estimate, with the range caching makes once pages are measured.
+- **Where visitors are.** Set an audience mix of countries and regions; the report uses its weighted grid intensity.
+- **Green hosting.** **Check green hosting** asks the Green Web Foundation about that one site; a verified green host drops data-centre running emissions, as the model specifies.
+
 Press ⌘⇧A (Ctrl+Shift+A), or **Open assessment** in the panel, for the assessment: every page you have left, averaged per visit (once you turn on page history — the panel asks the first time you open it), filterable by period, with type breakdown and recommendations. It prints to PDF and downloads as CSV or JSON.
 
 Nothing to click while browsing. If the badge covers a site's own header, the × shrinks it to a dot; click the dot to bring it back.
@@ -79,8 +88,15 @@ carbon-readout/
 │   ├── content.js        runs in every page, draws the badge
 │   ├── panel.js          side panel logic
 │   ├── assessment.js     assessment dashboard logic
-│   └── audit.js          site audit report logic
+│   ├── audit.js          site audit report logic
+│   └── grids.js          grid intensity by country and region, for audience mixes
 ├── test/model.test.js    node --test test/
+├── tools/
+│   ├── journey.js        command line: load a journey in headless Chrome, check a budget
+│   ├── e2e.js            loads the built extension in headless Chrome and tests it
+│   ├── calibrate.js      compares the extension's byte counts with Chrome DevTools
+│   ├── crosscheck.js     compares the carbon maths with CO2.js
+│   └── cdp.js            shared: drives Chrome over the DevTools protocol
 ├── panel.html
 ├── assessment.html
 ├── audit.html            site audit report
@@ -94,6 +110,28 @@ carbon-readout/
 └── readme.md
 ```
 
+### Checks and the command line
+
+All need Node 18+ and Google Chrome (or Chromium; set `CHROME=/path/to/chrome` if it is elsewhere). Nothing to install.
+
+```bash
+node --test test/
+```
+
+```bash
+sh build.sh chrome && node tools/e2e.js
+```
+
+```bash
+node tools/journey.js --budget 1000 --returning https://example.com/ https://example.com/about
+```
+
+```bash
+sh build.sh chrome && node tools/calibrate.js
+```
+
+`journey.js` is for a deploy pipeline: it loads the pages in order in one tab, as a visitor would, and exits with 1 if any page is over budget. It takes `--journey file.json` (name, pages, budgetKB, grid, embodied, green) and `--json`. `crosscheck.js` needs a copy of CO2.js (`npm pack @tgwf/co2`); its usage is at the top of the file.
+
 Both browsers require the file to be named exactly `manifest.json` at the root of the folder you load, so each build copies its manifest into `dist/<browser>/` under that name. `dist/` is generated: never edit it. There is no bundler and nothing to install.
 
 ---
@@ -104,12 +142,13 @@ It is an estimate, not a measurement.
 
 - **It counts downloaded data only.** No CPU or GPU work, and no hardware manufacturing cost unless you switch it on.
 - **It reads about 40% below Website Carbon by default.** 0.089 g per MB here against 0.148 g there. Most of the gap is that this counts the electricity used to run things and leaves out what it cost to build the equipment; a switch in the panel includes it (0.137 g/MB). The rest is the grid figure: 458 gCO₂e/kWh here, Ember's 2025 world average, against the 494 (2022) Website Carbon still uses.
+- **Byte counts match Chrome's own.** Across 20 public sites the extension's total was a median 100.3% of what Chrome DevTools reported for the same load, with 13 of 20 within 5% (METHODOLOGY.md, section 2). `tools/calibrate.js` repeats the check.
 - **Streaming and polling are under-counted.** Traffic that arrives without a stated size cannot be measured.
 - **Compare, don't total.** Excellent at showing one site is ten times heavier than another; not precise enough to claim what your browsing caused.
 
 ## Privacy
 
-Nothing leaves your browser: the extension makes no network requests of its own. The badge and the session totals live in memory and session storage and are gone when the browser closes. The **page history** behind the assessment is off until you turn it on in the panel; you can keep full addresses or sites only, and it is deleted after 90 days unless you choose otherwise. The full policy is in **[PRIVACY.md](PRIVACY.md)**.
+Nothing leaves your browser unless you ask: the only request the extension makes of its own is **Check green hosting** in an audit report, which sends that one site's hostname to the Green Web Foundation. The badge and the session totals live in memory and session storage and are gone when the browser closes. The **page history** behind the assessment is off until you turn it on in the panel; you can keep full addresses or sites only, and it is deleted after 90 days unless you choose otherwise. The full policy is in **[PRIVACY.md](PRIVACY.md)**.
 
 ---
 

@@ -6,7 +6,7 @@ Carbon Readout is a browser extension that estimates the carbon footprint of the
 
 ## The short version
 
-- Everything stays in your browser. Carbon Readout makes no network requests of its own and sends nothing to the developer or anyone else.
+- Everything stays in your browser. Carbon Readout sends nothing to the developer, and makes one kind of network request of its own, only when you ask: **Check green hosting** in an audit report sends that one site's hostname to the Green Web Foundation.
 - It does not sell, share or transfer data, and it shows no ads.
 - The page history behind the assessment is **off until you turn it on**, and you choose how much it keeps and for how long.
 
@@ -33,6 +33,10 @@ This history is stored in the browser's local extension storage, on your device 
 
 **Site audits (only when you start one).** When you press **Start audit** in the side panel, the extension records the pages of that one site you visit until you press **Stop audit**: each page's address, its size, and its heaviest files with their addresses and sizes. Audits are stored locally, ignore the page-history setting because starting one is an explicit choice, and are kept until you delete them in the audit report.
 
+**Site settings (only for sites you audit).** A page-weight budget, monthly page views, where visitors are, and the green-hosting result, entered in the audit report and stored locally until you delete the audit's site settings or remove the extension.
+
+**First and returning visit.** **Measure first and returning visit** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your page history.
+
 **Settings.** Your grid intensity, energy options and history choices, stored locally.
 
 ## Your controls
@@ -46,6 +50,10 @@ In the side panel (⌘⇧E or Ctrl+Shift+E):
 - **Reset this window's session:** clears the session totals.
 
 Removing the extension deletes everything it stored.
+
+## The green-hosting check
+
+When you press **Check green hosting** in an audit report, the extension asks the Green Web Foundation's public API (`api.thegreenwebfoundation.org`) whether that site's host runs on renewable energy. The request contains the site's hostname, such as `shop.example.com`, and nothing else: no page address, no cookies, no identifier. Your browser's IP address is visible to the Green Web Foundation, as with any web request; their privacy policy is at <https://www.thegreenwebfoundation.org/privacy-statement/>. In Firefox you are asked for permission the first time. Nothing is sent unless you press the button.
 
 ## Exports
 

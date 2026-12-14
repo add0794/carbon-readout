@@ -105,7 +105,12 @@ function countNavigation() {
   const nav = performance.getEntriesByType("navigation")[0];
   if (navCounted || routeStart || !nav || !(nav.transferSize > 0)) return;
   navCounted = true;
-  pending.push({ url: location.href, bytes: nav.transferSize, initiatorType: "navigation" });
+  pending.push({
+    url: location.href,
+    bytes: nav.transferSize,
+    initiatorType: "navigation",
+    fixedHeader: nav.transferSize - (nav.encodedBodySize || 0) === M.FIXED_HEADER_BYTES
+  });
   queueSend();
 }
 
@@ -261,6 +266,10 @@ function runChip() {
         width: 6px; height: 6px; border-radius: 50%;
         background: var(--accent); flex: 0 0 auto;
       }
+      .chip.near .dot { background: #e0b155; }
+      .chip.near .v { color: #e0b155; }
+      .chip.over .dot { background: #e07b6a; }
+      .chip.over .v { color: #e07b6a; }
       .v {
         font-weight: 700; font-variant-numeric: tabular-nums;
         color: var(--accent); letter-spacing: -0.01em;
@@ -357,7 +366,7 @@ function runChip() {
   root.getElementById("x").addEventListener("click", () => setCollapsed(true));
   pillDot.addEventListener("click", () => setCollapsed(false));
 
-  const grams = (bytes) => M.co2(bytes, cfg.grid, cfg.embodied);
+  const grams = (bytes, green) => M.co2(bytes, cfg.grid, cfg.embodied, green);
 
   async function tick() {
     if (!cfg.enabled) return;
@@ -384,15 +393,23 @@ function runChip() {
       elV.textContent = "—";
       elS.textContent = "this page · measuring…";
     } else {
-      elV.textContent = M.formatCO2(grams(bytes));
-      elS.textContent = `this page · ${M.formatBytes(bytes)}`;
+      elV.textContent = M.formatCO2(grams(bytes, snap.green));
+      elS.textContent = `this page · ${M.formatBytes(bytes)}` +
+        (snap.budget === "over" ? " · over budget" : "");
     }
+
+    /* Budget colour, for a site with a budget set in its audit report. */
+    chip.classList.toggle("near", snap.budget === "near");
+    chip.classList.toggle("over", snap.budget === "over");
 
     const model = cfg.embodied ? "operational + embodied" : "operational only";
     chip.title =
       (snap.host ? `${snap.host} — this page, live\n` : "Not a trackable page\n") +
-      `${M.formatBytes(bytes)}: ${M.formula(cfg.grid, cfg.embodied)} ` +
+      `${M.formatBytes(bytes)}: ${M.formula(cfg.grid, cfg.embodied, snap.green)} ` +
       `(${model})\n` +
+      (snap.budgetBytes
+        ? `Budget ${M.formatBytes(snap.budgetBytes)}: ${snap.budget === "over" ? "over" : snap.budget === "near" ? "within 20%" : "within"}\n`
+        : "") +
       "This is an estimate from page weight, not a measurement.\n" +
       "Hide for good: side panel → Show on-page readout.";
   }

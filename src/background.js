@@ -276,11 +276,28 @@ async function resolveWindowId(tabId) {
 
 /* --- byte accounting, itemised ------------------------------------------ */
 
-function account(tabId, url, bytes, src, initiatorType) {
+/* Header sizes. Chrome's Resource Timing counts every response's headers as
+   a fixed 300 bytes (fixedHeader); webRequest sees the real headers (hdr).
+   Where both report the same fetch, the exact size uses the real headers,
+   whichever report arrives first. Calibrated against DevTools: see
+   tools/calibrate.js and METHODOLOGY.md. */
+function account(tabId, url, bytes, src, initiatorType, fixedHeader, hdr) {
   if (!url || !bytes || bytes <= 0) return;
   const st = state(tabId);
   const now = Date.now();
   const type = classify(url, initiatorType);
+  const prev = st.live[url];
+
+  if (src === "wr" && prev?.exact && prev.fixedHeader && prev.hdr == null &&
+      now - (prev.t || 0) <= CR_MODEL.RECOUNT_AFTER_MS) {
+    prev.bytes += hdr - CR_MODEL.FIXED_HEADER_BYTES;
+    prev.hdr = hdr;
+    scheduleFlush(tabId);
+    return;
+  }
+  if (src === "rt" && fixedHeader && prev?.hdr != null && !prev.exact && bytes > CR_MODEL.FIXED_HEADER_BYTES) {
+    bytes += prev.hdr - CR_MODEL.FIXED_HEADER_BYTES;
+  }
 
   /* Past the cap, a new URL's bytes go into one running entry per type, so a
      page that polls forever keeps a bounded map and its total still counts. */
@@ -299,6 +316,12 @@ function account(tabId, url, bytes, src, initiatorType) {
   /* An exact report carries the real initiatorType; an estimate keeps the
      type it already had. */
   next.type = !rec || (src === "rt" && !rec.exact) ? type : rec.type;
+  if (key === url) {
+    if (src === "wr" && hdr != null) next.hdr = hdr;
+    else if (rec?.hdr != null && next.exact === rec.exact) next.hdr = rec.hdr;
+    else if (src === "rt" && rec?.hdr != null) next.hdr = rec.hdr; // corrected above
+    if (src === "rt") next.fixedHeader = Boolean(fixedHeader);
+  }
   st.live[key] = next;
   scheduleFlush(tabId);
 }
@@ -326,6 +349,14 @@ function withLedger(fn) {
 async function recordPage(st) {
   if (!st.url) return;
 
+  /* Loads made by "Measure first and returning visit" are not visits. The
+     view left after measuring ("done") is skipped once, then recording
+     resumes. */
+  if (st.measuring) {
+    if (st.measuring === "done") st.measuring = null;
+    return;
+  }
+
   const key = urlKeyOf(st.url);
   if (!key) return;
 
@@ -336,14 +367,14 @@ async function recordPage(st) {
   st.lastRecordKey = key;
   st.lastRecordAt = now;
 
-  /* Callers await this before they reset or delete st, so the snapshot below
-     still sees this page's files after waiting for the audit to load. */
+  /* Everything recorded is taken from st now, before the first await:
+     beginView() moves st on to the next view without waiting for this. */
   const url = st.url;
   const live = st.live || {};
+  const host = hostOf(url) || st.host || "";
   await auditReady;
 
   const { total, types } = summarise(live);
-  const host = hostOf(url) || st.host || "";
   const measuredNow = total > 0;
 
   /* An audit takes its own snapshot of the files, whatever the history
@@ -682,9 +713,161 @@ async function deleteAudit(id) {
   );
 }
 
+/* --- per-site settings ---------------------------------------------------
+   For a site you audit: a page-weight budget, monthly views and audience mix
+   for the annual estimate, and the green-hosting result. Written by
+   audit.html, read here for the badge's budget colour.
+     local  site:<host>  { budgetBytes, monthlyViews, audience: [{code, share}],
+                           green: { green, hostedBy, checkedAt } }
+   ---------------------------------------------------------------------- */
+
+const SITE_PREFIX = "site:";
+const siteSettings = {};
+const sitesReady = (async () => {
+  try {
+    const all = await chrome.storage.local.get(null);
+    for (const [k, v] of Object.entries(all)) {
+      if (k.startsWith(SITE_PREFIX)) siteSettings[k.slice(SITE_PREFIX.length)] = v;
+    }
+  } catch {
+    // No budgets, then.
+  }
+})();
+
+function siteFor(host) {
+  if (!host) return null;
+  if (siteSettings[host]) return siteSettings[host];
+  for (const [h, v] of Object.entries(siteSettings)) {
+    if (CR_MODEL.sameSite(host, h)) return v;
+  }
+  return null;
+}
+
+/* Sends one hostname, the audited site's, to the Green Web Foundation —
+   only when the user presses "Check green hosting" in the audit report. */
+const HOST_RE = /^[a-z0-9.-]+$/i;
+
+async function checkGreen(host) {
+  if (!host || !HOST_RE.test(host)) throw new Error("Not a hostname.");
+  const res = await fetch(
+    `https://api.thegreenwebfoundation.org/api/v3/greencheck/${encodeURIComponent(host)}`,
+    { credentials: "omit", referrerPolicy: "no-referrer" }
+  );
+  if (!res.ok) throw new Error(`Green Web Foundation returned ${res.status}.`);
+  const j = await res.json();
+  const green = { green: j.green === true, hostedBy: String(j.hosted_by || ""), checkedAt: Date.now() };
+  const key = SITE_PREFIX + host;
+  const { [key]: prev } = await chrome.storage.local.get(key);
+  await chrome.storage.local.set({ [key]: { ...(prev || {}), green } });
+  return green;
+}
+
+/* --- first and returning visit -------------------------------------------
+   Reloads the tab bypassing the cache (a first visit), waits for it to
+   settle, then navigates to the same address normally (a returning visit,
+   served from cache where the site allows). Measures what crossed the
+   network each time. The page as it was is recorded first; the measuring
+   loads are not recorded as visits.
+   ---------------------------------------------------------------------- */
+
+const SETTLE_QUIET_MS = 2500;
+const SETTLE_MAX_MS = 45000;
+
+async function tabComplete(tabId) {
+  try {
+    return (await chrome.tabs.get(tabId)).status === "complete";
+  } catch {
+    throw new Error("The tab was closed.");
+  }
+}
+
+/* Settled: a new view has begun since `since`, the tab has finished loading,
+   and no bytes have arrived for SETTLE_QUIET_MS. */
+async function settle(tabId, since) {
+  const start = Date.now();
+  let last = -1, quietSince = Date.now();
+  while (Date.now() - start < SETTLE_MAX_MS) {
+    await new Promise((r) => setTimeout(r, 500));
+    const st = tabs[String(tabId)];
+    if (!st) throw new Error("The tab was closed.");
+    if ((st.viewStartedAt || 0) < since) continue;
+    const total = totalOf(st.live);
+    if (total !== last) { last = total; quietSince = Date.now(); continue; }
+    if (Date.now() - quietSince >= SETTLE_QUIET_MS && (await tabComplete(tabId))) return total;
+  }
+  return Math.max(0, last);
+}
+
+async function measurePage(tabId) {
+  await ready;
+  const st = tabs[String(tabId)];
+  if (!st?.url || !hostOf(st.url)) throw new Error("Not a trackable page.");
+  if (st.measuring && st.measuring !== "done") throw new Error("Already measuring this tab.");
+  const url = st.url;
+  const host = st.host;
+
+  st.measuring = null;
+  await recordPage(st);
+  st.measuring = "cold";
+  /* The reloads are new documents at the same address: none may be taken
+     for a hello still expected from an earlier navigation. */
+  st.awaitingDoc = false;
+
+  try {
+    let since = Date.now();
+    await chrome.tabs.reload(tabId, { bypassCache: true });
+    const cold = await settle(tabId, since);
+
+    tabs[String(tabId)].measuring = "warm";
+    tabs[String(tabId)].awaitingDoc = false;
+    since = Date.now();
+    await chrome.tabs.update(tabId, { url });
+    const warm = await settle(tabId, since);
+
+    const result = { url: urlKeyOf(url), host, cold, warm, at: Date.now() };
+    const now = tabs[String(tabId)];
+    if (now) {
+      now.measuring = "done";
+      now.lastMeasure = result;
+    }
+    if (inActiveAudit(host)) await withLedger(() => writeAuditMeasure(result));
+    return result;
+  } catch (e) {
+    const now = tabs[String(tabId)];
+    if (now) now.measuring = null;
+    throw e;
+  }
+}
+
+async function writeAuditMeasure(m) {
+  const meta = activeAudit;
+  if (!meta) return;
+  const key = auditPageKey(meta.id, m.url);
+  const { [key]: prev } = await chrome.storage.local.get(key);
+  const p = prev || {
+    url: m.url, visits: 0, measuredLoads: 0, bytesTotal: 0, typesTotal: {},
+    sameSiteTotal: 0, otherDomainTotal: 0, firstSeen: m.at, lastSeen: m.at, lastLoad: null
+  };
+  p.cold = m.cold;
+  p.warm = m.warm;
+  p.measuredAt = m.at;
+  const write = { [key]: p };
+  if (!prev) {
+    meta.pages += 1;
+    write[AUDIT_PREFIX + meta.id] = meta;
+  }
+  await chrome.storage.local.set(write);
+}
+
 safe("settings listener", () => {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
+    for (const [k, c] of Object.entries(changes)) {
+      if (!k.startsWith(SITE_PREFIX)) continue;
+      const h = k.slice(SITE_PREFIX.length);
+      if (c.newValue) siteSettings[h] = c.newValue;
+      else delete siteSettings[h];
+    }
     if (changes.history) prefs.history = changes.history.newValue;
     if (changes.retentionDays) prefs.retentionDays = changes.retentionDays.newValue;
     if (changes.history?.newValue === "sites") withLedger(convertToSites);
@@ -779,39 +962,25 @@ function openVisit(host, windowId) {
    the settle window has passed (a reload). A first arrival records nothing. */
 async function beginView(tabId, url, windowId, opts) {
   const st = state(tabId);
-  const wid = windowId ?? (await resolveWindowId(tabId));
-  if (wid != null) {
-    st.windowId = wid;
-    sessionFor(wid);
-  }
+  if (windowId != null) st.windowId = windowId;
 
   const newHost = hostOf(url);
   const newKey = urlKeyOf(url);
   const now = Date.now();
 
   const prevKey = st.url ? urlKeyOf(st.url) : "";
-  const sameKey = Boolean(prevKey) && prevKey === newKey;
   const settled = now - (st.viewStartedAt || 0) >= VIEW_SETTLE_MS;
   const hasBytes = Boolean(st.live && Object.keys(st.live).length);
   const keyChanged = Boolean(prevKey) && Boolean(newKey) && prevKey !== newKey;
 
-  /* Record the page being left — but only if there is a page being left. */
-  if (st.url && (keyChanged || hasBytes || settled)) {
-    await recordPage(st);
-  }
-
-  if (st.host && st.live && Object.keys(st.live).length) {
-    commitBytes(st.host, totalOf(st.live), st.windowId);
-  }
-
-  if (
-    newHost &&
-    st.windowId != null &&
-    now - (st.lastVisitAt || 0) >= ROUTE_MIN_MS
-  ) {
-    openVisit(newHost, st.windowId);
-    st.lastVisitAt = now;
-  }
+  /* The switch to the new view happens before anything waits. A document's
+     hello can arrive during any await; had awaitingDoc not been set yet, the
+     hello would begin the same view a second time and leave the flag stuck,
+     swallowing the next reload. recordPage() takes what it records from st
+     before its own first await. */
+  const leaving = st.url && (keyChanged || hasBytes || settled) ? recordPage(st) : null;
+  const oldHost = st.host;
+  const oldBytes = hasBytes ? totalOf(st.live) : 0;
 
   st.host = newHost;
   st.path = pathOf(url);
@@ -824,6 +993,26 @@ async function beginView(tabId, url, windowId, opts) {
      must claim it rather than begin (and record) the same page a second time. */
   st.awaitingDoc = Boolean(opts?.expectDoc);
   scheduleFlush(tabId);
+
+  /* Session bookkeeping, which may need to look up the window. */
+  if (st.windowId == null) {
+    const wid = await resolveWindowId(tabId);
+    if (wid != null) st.windowId = wid;
+  }
+  if (st.windowId != null) sessionFor(st.windowId);
+
+  if (oldHost && oldBytes) commitBytes(oldHost, oldBytes, st.windowId);
+
+  if (
+    newHost &&
+    st.windowId != null &&
+    now - (st.lastVisitAt || 0) >= ROUTE_MIN_MS
+  ) {
+    openVisit(newHost, st.windowId);
+    st.lastVisitAt = now;
+  }
+
+  await leaving;
 }
 
 async function noteDocument(tabId, docId, url) {
@@ -866,6 +1055,7 @@ function trimBreakdown(a) {
 async function snapshotFor(tabId) {
   await ready;
   await auditReady;
+  await sitesReady;
   await pruneTabs();
 
   const st = tabs[String(tabId)] || { host: "", path: "", live: {}, windowId: null };
@@ -916,6 +1106,9 @@ async function snapshotFor(tabId) {
     windowId,
     measured: ledgerNow.measured,
     audit: activeAudit,
+    budgetBytes: siteFor(st.host)?.budgetBytes || 0,
+    measuring: Boolean(st.measuring && st.measuring !== "done"),
+    lastMeasure: st.lastMeasure && st.lastMeasure.url === urlKeyOf(st.url || "") ? st.lastMeasure : null,
     breakdown: st.live && hostOf(st.url || "")
       ? trimBreakdown(CR_MODEL.analysePage(st.live, st.host))
       : null
@@ -983,7 +1176,7 @@ safe("message channel", () => {
       const tabId = sender.tab?.id;
       if (tabId != null) {
         for (const e of msg.entries || []) {
-          account(tabId, e.url, e.bytes, "rt", e.initiatorType);
+          account(tabId, e.url, e.bytes, "rt", e.initiatorType, e.fixedHeader);
         }
       }
       sendResponse({ ok: true });
@@ -1031,13 +1224,28 @@ safe("message channel", () => {
     }
 
     /* The chip asks about its own tab: just this page, no ledger read. */
+    if (msg?.type === "measure-page") {
+      measurePage(msg.tabId)
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((e) => sendResponse({ ok: false, error: String(e?.message || e) }));
+      return true;
+    }
+
     if (msg?.type === "live-self") {
       (async () => {
         await ready;
+        await sitesReady;
         const st = tabs[String(sender.tab?.id)];
-        sendResponse(
-          st ? { host: st.host || "", pageBytes: totalOf(st.live) } : null
-        );
+        if (!st) return sendResponse(null);
+        const pageBytes = totalOf(st.live);
+        const site = siteFor(st.host);
+        sendResponse({
+          host: st.host || "",
+          pageBytes,
+          budgetBytes: site?.budgetBytes || 0,
+          budget: CR_MODEL.budgetStatus(pageBytes, site?.budgetBytes),
+          green: site?.green?.green === true
+        });
       })();
       return true;
     }
@@ -1107,6 +1315,7 @@ safe("message channel", () => {
           return { ok: true, audit: await withLedger(stopAudit) };
         }
         if (msg.type === "audit-list") return { ok: true, audits: await listAudits() };
+        if (msg.type === "audit-green") return { ok: true, green: await checkGreen(msg.host) };
         if (msg.type === "audit-get") return { ok: true, ...(await getAudit(msg.id)) };
         if (msg.type === "audit-delete") {
           await withLedger(() => deleteAudit(msg.id));
@@ -1216,6 +1425,7 @@ safe("webRequest", () => {
           break;
         }
       }
+      const hdr = CR_MODEL.headerBytes(details.statusLine, details.responseHeaders);
 
       /* The type here is a guess from the request type; Resource Timing usually
          overwrites it with the real initiatorType a moment later. */
@@ -1232,7 +1442,7 @@ safe("webRequest", () => {
         other: "other"
       };
 
-      account(details.tabId, details.url, size, "wr", rtMap[details.type] || "");
+      account(details.tabId, details.url, size + hdr, "wr", rtMap[details.type] || "", false, hdr);
     },
     { urls: ["<all_urls>"] },
     ["responseHeaders"]

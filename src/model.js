@@ -48,16 +48,26 @@
   /* Operational energy at the user's grid; embodied, when on, at the global
      grid. Applying a local grid to embodied energy understated it several times
      over for clean-grid countries. */
-  function co2(bytes, grid, embodied) {
+  /* Green hosting, as SWD v4 and CO2.js apply it: a verified green host
+     removes data-centre operational emissions; network, device and embodied
+     energy are unchanged. */
+  var KWH_OPS_DATACENTRE = 0.055;
+
+  function opsKwh(green) {
+    return green ? Math.round((KWH_OPS - KWH_OPS_DATACENTRE) * 1000) / 1000 : KWH_OPS;
+  }
+
+  function co2(bytes, grid, embodied, green) {
     var gb = (bytes || 0) / 1e9;
-    var g = gb * KWH_OPS * gridOf(grid);
+    var g = gb * opsKwh(green) * gridOf(grid);
     if (embodied) g += gb * KWH_EMB * GLOBAL_GRID;
     return g;
   }
 
   /* The arithmetic as one line, for every screen that shows its working. */
-  function formula(grid, embodied) {
-    var ops = KWH_OPS + " kWh/GB × " + gridOf(grid) + " gCO₂e/kWh";
+  function formula(grid, embodied, green) {
+    var ops = opsKwh(green) + " kWh/GB" + (green ? " (green host)" : "") +
+      " × " + gridOf(grid) + " gCO₂e/kWh";
     return embodied
       ? "GB × (" + ops + " + " + KWH_EMB + " kWh/GB embodied × " + GLOBAL_GRID + " global)"
       : "GB × " + ops;
@@ -244,13 +254,63 @@
      (transferSize 0) are not bytes; webRequest counts them.
      ---------------------------------------------------------------------- */
 
+  var FIXED_HEADER_BYTES = 300;
+
+  /* The real size of a response's headers, as HTTP/1.1 would send them:
+     "Name: value\r\n" each, a status line and the blank line. */
+  function headerBytes(statusLine, headers) {
+    var n = (statusLine ? statusLine.length : 15) + 4;
+    (headers || []).forEach(function (h) {
+      n += (h.name || "").length + (h.value || "").length + 4;
+    });
+    return n;
+  }
+
   function freshEntries(entries, routeStart) {
     var out = [];
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i];
       if (!e.name || e.startTime < routeStart || !(e.transferSize > 0)) continue;
-      out.push({ url: e.name, bytes: e.transferSize, initiatorType: e.initiatorType || "" });
+      out.push({
+        url: e.name,
+        bytes: e.transferSize,
+        initiatorType: e.initiatorType || "",
+        /* Chrome reports headers as a fixed 300 bytes, not their real size. */
+        fixedHeader: e.transferSize - (e.encodedBodySize || 0) === FIXED_HEADER_BYTES
+      });
     }
+    return out;
+  }
+
+  /* --- for site owners: audience grid, budgets, annual estimate ----------- */
+
+  /* mix: [{ g, share }] — shares need not add up to 100. */
+  function weightedGrid(mix) {
+    var sum = 0, weight = 0;
+    (mix || []).forEach(function (m) {
+      var share = Number(m.share) || 0;
+      if (share > 0 && Number(m.g) > 0) { sum += share * m.g; weight += share; }
+    });
+    return weight ? Math.round(sum / weight) : null;
+  }
+
+  var BUDGET_NEAR = 0.8;
+
+  function budgetStatus(bytes, budget) {
+    if (!(budget > 0) || !(bytes > 0)) return null;
+    if (bytes > budget) return "over";
+    return bytes >= budget * BUDGET_NEAR ? "near" : "ok";
+  }
+
+  /* Grams per year for monthlyViews views at avgBytes each. With measured
+     first and returning loads, the range runs from every view returning to
+     every view first-time. */
+  function annualEstimate(avgBytes, monthlyViews, grid, embodied, green, cold, warm) {
+    var views = (Number(monthlyViews) || 0) * 12;
+    if (!views || !(avgBytes > 0)) return null;
+    var per = function (b) { return co2(b, grid, embodied, green) * views; };
+    var out = { views: views, grams: per(avgBytes) };
+    if (cold > 0 && warm >= 0 && cold >= warm) { out.low = per(warm); out.high = per(cold); }
     return out;
   }
 
@@ -351,6 +411,7 @@
   function summariseAudit(pages) {
     var list = pages || [];
     var bytes = 0, visits = 0, measuredVisits = 0, own = 0, other = 0, maxFonts = 0;
+    var cold = 0, warm = 0, measuredPairs = 0;
     var domains = {};
     var loads = [];
     list.forEach(function (p) {
@@ -359,6 +420,7 @@
         bytes += p.bytesTotal;
         measuredVisits += p.visits || 1;
       }
+      if (p.cold > 0) { cold += p.cold; warm += p.warm || 0; measuredPairs += 1; }
       own += p.sameSiteTotal || 0;
       other += p.otherDomainTotal || 0;
       var l = p.lastLoad;
@@ -388,7 +450,44 @@
       legacyImages: legacy.slice(0, 10),
       legacyImageCount: legacy.length,
       heaviestFiles: uniqueFiles(loads.map(function (l) { return l.top; }), 10),
-      maxFonts: maxFonts
+      maxFonts: maxFonts,
+      measuredPairs: measuredPairs,
+      coldAverage: measuredPairs ? Math.round(cold / measuredPairs) : 0,
+      warmAverage: measuredPairs ? Math.round(warm / measuredPairs) : 0
+    };
+  }
+
+  /* --- two audits, page by page ----------------------------------------------
+     Pages are matched by address. avg is bytes per measured visit.
+     ---------------------------------------------------------------------- */
+
+  function compareAudits(beforePages, afterPages) {
+    var avg = function (p) { return p && p.bytesTotal > 0 ? p.bytesTotal / Math.max(1, p.visits) : 0; };
+    var index = function (list) {
+      var o = {};
+      (list || []).forEach(function (p) { o[p.url] = p; });
+      return o;
+    };
+    var b = index(beforePages), a = index(afterPages);
+    var urls = Object.keys(b).concat(Object.keys(a).filter(function (u) { return !b[u]; }));
+    var rows = urls.map(function (u) {
+      var before = avg(b[u]), after = avg(a[u]);
+      return {
+        url: u,
+        before: before,
+        after: after,
+        change: before && after ? after - before : 0,
+        status: !b[u] ? "new" : !a[u] ? "gone" : !before || !after ? "unmeasured" : "both"
+      };
+    });
+    rows.sort(function (x, y) { return x.change - y.change; });
+    var both = rows.filter(function (r) { return r.status === "both"; });
+    var sum = function (k) { return both.reduce(function (t, r) { return t + r[k]; }, 0); };
+    return {
+      rows: rows,
+      matched: both.length,
+      beforeAverage: both.length ? Math.round(sum("before") / both.length) : 0,
+      afterAverage: both.length ? Math.round(sum("after") / both.length) : 0
     };
   }
 
@@ -474,8 +573,15 @@
     dayKey: dayKey,
     mergeEntry: mergeEntry,
     sameSite: sameSite,
+    headerBytes: headerBytes,
+    FIXED_HEADER_BYTES: FIXED_HEADER_BYTES,
     analysePage: analysePage,
     summariseAudit: summariseAudit,
+    compareAudits: compareAudits,
+    weightedGrid: weightedGrid,
+    budgetStatus: budgetStatus,
+    annualEstimate: annualEstimate,
+    opsKwh: opsKwh,
     HEAVY_IMAGE_BYTES: HEAVY_IMAGE_BYTES,
     LEGACY_IMAGE_BYTES: LEGACY_IMAGE_BYTES,
     freshEntries: freshEntries,
