@@ -41,7 +41,7 @@ You will need Chrome 116 or newer.
 3. Click **Load unpacked** and choose the **`dist/chrome`** folder
 4. Open any site. The badge appears within a second
 
-Run `sh build.sh chrome` again after any change, then click the reload icon on the extension's card; `dist/chrome/` is a copy.
+`dist/chrome/` is a copy, so rebuild after any change and click the reload icon on the extension's card. `sh build.sh chrome --watch` rebuilds automatically on every save until you press Ctrl+C; you still click reload.
 
 Chrome asks once for permission to read data on websites. That permission is what lets it measure how much a page downloads.
 
@@ -57,7 +57,7 @@ You will need Firefox 115 or newer.
 2. Open `about:debugging` → **This Firefox** → **Load Temporary Add-on…**
 3. Select `dist/firefox/manifest.json`
 
-Run `sh build.sh firefox` again after any change; `dist/firefox/` is a copy.
+`dist/firefox/` is a copy, so rebuild after any change and click **Reload** in `about:debugging`. `sh build.sh firefox --watch` rebuilds automatically on every save until you press Ctrl+C.
 
 The panel opens on the **left** in Firefox.
 
@@ -82,7 +82,7 @@ carbon-readout/
 ├── assessment.html
 ├── manifest.chrome.json
 ├── manifest.firefox.json
-├── build.sh              copies one browser's build into dist/<browser>/
+├── build.sh              copies one browser's build into dist/<browser>/; --watch rebuilds on save
 ├── METHODOLOGY.md        how the number is calculated
 ├── CHANGELOG.md
 └── readme.md
