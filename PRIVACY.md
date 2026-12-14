@@ -31,6 +31,8 @@ It does not read page content, form fields, passwords, cookies or anything you t
 
 This history is stored in the browser's local extension storage, on your device only. It is deleted automatically after the period you choose in the side panel (90 days by default; 30 days, 1 year or never are the other options). Switching to Sites only folds existing records into their sites and deletes the full addresses.
 
+**Site audits (only when you start one).** When you press **Start audit** in the side panel, the extension records the pages of that one site you visit until you press **Stop audit**: each page's address, its size, and its heaviest files with their addresses and sizes. Audits are stored locally, ignore the page-history setting because starting one is an explicit choice, and are kept until you delete them in the audit report.
+
 **Settings.** Your grid intensity, energy options and history choices, stored locally.
 
 ## Your controls
@@ -40,13 +42,14 @@ In the side panel (⌘⇧E or Ctrl+Shift+E):
 - **Page history:** Off, Full addresses, or Sites only.
 - **Delete history after:** 30 days, 90 days, 1 year, or never.
 - **Clear recorded pages:** deletes the page history immediately.
+- **Start audit / Stop audit:** records one site's pages; **Delete audit** in the report removes an audit.
 - **Reset this window's session:** clears the session totals.
 
 Removing the extension deletes everything it stored.
 
 ## Exports
 
-The assessment can download your figures as CSV or JSON. Those files are created on your device at your request; what happens to them afterwards is up to you.
+The assessment and the audit report can download your figures as CSV or JSON. Those files are created on your device at your request; what happens to them afterwards is up to you.
 
 ## Permissions, and why
 

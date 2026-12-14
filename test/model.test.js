@@ -18,7 +18,8 @@ vm.runInContext(fs.readFileSync(path.join(ROOT, "src/model.js"), "utf8"), ctx);
 const {
   co2, kwhPerGb, summariseLedger, MIN_MEASURED_PAGES,
   mergeEntry, freshEntries, urlKeyOf, hostOf, dayKey, RECOUNT_AFTER_MS,
-  DEFAULT_GRID, siteKeyOf, toSites, retain
+  DEFAULT_GRID, siteKeyOf, toSites, retain,
+  sameSite, analysePage, summariseAudit
 } = ctx.CR_MODEL;
 
 /* --- 1. the arithmetic a tester checked by hand -------------------------
@@ -242,4 +243,52 @@ test("retention drops old days and rebuilds the totals", () => {
   assert.deepEqual(Object.keys(kept.days), ["2026-12-10"]);
   assert.equal(retain(rec, Date.UTC(2026, 11, 31)), null, "nothing left");
   assert.equal(retain(rec, 0), rec, "0 keeps everything");
+});
+
+/* --- 13. what a page is made of ------------------------------------------ */
+
+test("subdomains are the same site; other hosts are not", () => {
+  assert.equal(sameSite("cdn.a.test", "a.test"), true);
+  assert.equal(sameSite("a.test", "shop.a.test"), true);
+  assert.equal(sameSite("nota.test", "a.test"), false, "suffix match needs a dot");
+  assert.equal(sameSite("gtm.example", "a.test"), false);
+});
+
+test("a page splits into its own and other domains, heaviest first", () => {
+  const a = analysePage({
+    "https://www.a.test/hero.jpg": { bytes: 400000, type: "image" },
+    "https://cdn.a.test/app.js": { bytes: 90000, type: "script" },
+    "https://gtm.example/gtm.js": { bytes: 120000, type: "script" },
+    "https://fonts.example/x.woff2": { bytes: 30000, type: "font" },
+    "overflow:xhr": { bytes: 500, type: "xhr" }
+  }, "a.test");
+  assert.equal(a.total, 640500);
+  assert.equal(a.sameSiteBytes, 490000);
+  assert.equal(a.otherDomainBytes, 150500, "folded overflow counts as other");
+  assert.deepEqual([...a.top.map((f) => f.bytes)], [400000, 120000, 90000, 30000]);
+  assert.equal(a.otherDomains[0].host, "gtm.example");
+  assert.equal(a.heavyImages.length, 1);
+  assert.equal(a.legacyImages.length, 1, "a 400 KB JPEG");
+  assert.equal(a.fonts.count, 1);
+});
+
+test("an audit averages measured visits and de-duplicates files", () => {
+  const hero = { url: "https://a.test/hero.jpg", bytes: 400000, type: "image" };
+  const page = (url, bytes, visits) => ({
+    url, visits, bytesTotal: bytes, sameSiteTotal: bytes * 0.75, otherDomainTotal: bytes * 0.25,
+    lastLoad: { total: bytes, top: [hero], heavyImages: [hero], legacyImages: [hero],
+      otherDomains: [{ host: "gtm.example", bytes: bytes * 0.25 }], fonts: { count: 2 } }
+  });
+  const s = summariseAudit([
+    page("https://a.test/", 800000, 2),
+    page("https://a.test/shop", 400000, 1),
+    { url: "https://a.test/cached", visits: 3, bytesTotal: 0, lastLoad: null }
+  ]);
+  assert.equal(s.pages, 3);
+  assert.equal(s.visits, 6);
+  assert.equal(s.averageBytes, 400000, "1.2 MB ÷ 3 measured visits");
+  assert.equal(s.otherDomainShare, 0.25);
+  assert.equal(s.heavyImageCount, 1, "one image on two pages");
+  assert.equal(s.heavyImages[0].pages, 2);
+  assert.equal(s.otherDomains[0].bytes, 300000);
 });

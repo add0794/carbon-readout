@@ -26,6 +26,8 @@ Press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side
 - **By site** — every site ranked, with `×3`-style markers for repeat visits and a `now` tag on the current one
 - **Settings** — show or hide the badge, include embodied energy, grid intensity, reset
 
+**For a site you build or run, use a site audit.** In the panel, press **Start audit** on that site, browse its pages and journeys — logged-in areas and single-page apps included, which URL-based checkers cannot reach — then **Stop audit**. The report shows each page's weight and CO₂e, its ten heaviest files, how much comes from other domains (analytics, tag managers, embeds, CDNs), images over 200 KB, JPEG/PNG files that could be AVIF or WebP, and font load, with a "what to fix first" list. It prints and downloads as CSV or JSON. The panel's **This page** section shows the same breakdown live for whatever page you are on.
+
 Press ⌘⇧A (Ctrl+Shift+A), or **Open assessment** in the panel, for the assessment: every page you have left, averaged per visit (once you turn on page history — the panel asks the first time you open it), filterable by period, with type breakdown and recommendations. It prints to PDF and downloads as CSV or JSON.
 
 Nothing to click while browsing. If the badge covers a site's own header, the × shrinks it to a dot; click the dot to bring it back.
@@ -76,10 +78,12 @@ carbon-readout/
 │   ├── background.js     counts bytes, holds sessions per window
 │   ├── content.js        runs in every page, draws the badge
 │   ├── panel.js          side panel logic
-│   └── assessment.js     assessment dashboard logic
+│   ├── assessment.js     assessment dashboard logic
+│   └── audit.js          site audit report logic
 ├── test/model.test.js    node --test test/
 ├── panel.html
 ├── assessment.html
+├── audit.html            site audit report
 ├── manifest.chrome.json
 ├── manifest.firefox.json
 ├── build.sh              copies one browser's build into dist/<browser>/; --watch rebuilds on save

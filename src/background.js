@@ -323,27 +323,35 @@ function withLedger(fn) {
   return run;
 }
 
-function recordPage(st) {
-  if (!st.url) return Promise.resolve();
+async function recordPage(st) {
+  if (!st.url) return;
 
   const key = urlKeyOf(st.url);
-  if (!key) return Promise.resolve();
+  if (!key) return;
 
   const now = Date.now();
   if (st.lastRecordKey === key && now - (st.lastRecordAt || 0) < VIEW_SETTLE_MS) {
-    return Promise.resolve(); // same visit, second caller
+    return; // same visit, second caller
   }
-
-  /* Snapshot now: the caller resets or deletes st once this returns. */
-  const { total, types } = summarise(st.live || {});
-  const host = hostOf(st.url) || st.host || "";
-  const measuredNow = total > 0;
-
   st.lastRecordKey = key;
   st.lastRecordAt = now;
 
+  /* Callers await this before they reset or delete st, so the snapshot below
+     still sees this page's files after waiting for the audit to load. */
   const url = st.url;
+  const live = st.live || {};
+  await auditReady;
+
+  const { total, types } = summarise(live);
+  const host = hostOf(url) || st.host || "";
+  const measuredNow = total > 0;
+
+  /* An audit takes its own snapshot of the files, whatever the history
+     setting: starting one is an explicit choice about one site. */
+  const audited = inActiveAudit(host) ? CR_MODEL.analysePage(live, host) : null;
+
   return withLedger(async () => {
+    if (audited) await writeAuditPage(key, audited, now);
     await prefsReady;
     if (prefs.history !== "pages" && prefs.history !== "sites") return;
     const k = prefs.history === "sites" ? CR_MODEL.siteKeyOf(url) : key;
@@ -533,6 +541,147 @@ async function convertToSites() {
   ledgerChanged();
 }
 
+/* --- site audits ---------------------------------------------------------
+   An audit records one site's pages, with what each is made of, from Start
+   to Stop. Storage, one key per audited page so a page leave writes one
+   small entry:
+     local  activeAudit             id of the running audit, if any
+     local  audit:<id>              { id, name, host, startedAt, stoppedAt,
+                                      pages, visits, bytes, truncated }
+     local  auditpage:<id>:<url>    { url, visits, measuredLoads, bytesTotal,
+                                      typesTotal, sameSiteTotal,
+                                      otherDomainTotal, firstSeen, lastSeen,
+                                      lastLoad: analysePage() + at }
+   ---------------------------------------------------------------------- */
+
+const AUDIT_PREFIX = "audit:";
+const AUDIT_PAGE_PREFIX = "auditpage:";
+const ACTIVE_AUDIT_KEY = "activeAudit";
+const MAX_AUDIT_PAGES = 1000;
+
+let activeAudit = null;
+const auditReady = (async () => {
+  try {
+    const { [ACTIVE_AUDIT_KEY]: id } = await chrome.storage.local.get(ACTIVE_AUDIT_KEY);
+    if (!id) return;
+    const { [AUDIT_PREFIX + id]: meta } = await chrome.storage.local.get(AUDIT_PREFIX + id);
+    activeAudit = meta && !meta.stoppedAt ? meta : null;
+  } catch {
+    // No audit, then.
+  }
+})();
+
+function inActiveAudit(host) {
+  return Boolean(activeAudit && host && CR_MODEL.sameSite(host, activeAudit.host));
+}
+
+function auditPageKey(id, url) {
+  return `${AUDIT_PAGE_PREFIX}${id}:${url}`;
+}
+
+async function writeAuditPage(key, analysis, now) {
+  const meta = activeAudit;
+  if (!meta) return;
+  const storeKey = auditPageKey(meta.id, key);
+  try {
+    const { [storeKey]: prev } = await chrome.storage.local.get(storeKey);
+    if (!prev && meta.pages >= MAX_AUDIT_PAGES) {
+      meta.truncated = true;
+      await chrome.storage.local.set({ [AUDIT_PREFIX + meta.id]: meta });
+      return;
+    }
+    const p = prev || {
+      url: key, visits: 0, measuredLoads: 0, bytesTotal: 0, typesTotal: {},
+      sameSiteTotal: 0, otherDomainTotal: 0, firstSeen: now, lastLoad: null
+    };
+    const measured = analysis.total > 0;
+    p.visits += 1;
+    p.lastSeen = now;
+    if (measured) {
+      p.measuredLoads += 1;
+      p.bytesTotal += analysis.total;
+      p.sameSiteTotal += analysis.sameSiteBytes;
+      p.otherDomainTotal += analysis.otherDomainBytes;
+      for (const [t, b] of Object.entries(analysis.types)) {
+        p.typesTotal[t] = (p.typesTotal[t] || 0) + b;
+      }
+      p.lastLoad = { at: now, ...analysis };
+    }
+
+    if (!prev) meta.pages += 1;
+    meta.visits += 1;
+    meta.bytes += analysis.total;
+    await chrome.storage.local.set({ [storeKey]: p, [AUDIT_PREFIX + meta.id]: meta });
+  } catch (e) {
+    console.warn("[carbon-readout] could not record audit page:", e);
+  }
+}
+
+async function startAudit(host, name) {
+  await auditReady;
+  if (activeAudit) return activeAudit;
+  const now = Date.now();
+  const meta = {
+    id: now.toString(36),
+    name: name || `${host} — ${new Date(now).toLocaleDateString()}`,
+    host,
+    startedAt: now,
+    stoppedAt: null,
+    pages: 0,
+    visits: 0,
+    bytes: 0,
+    truncated: false
+  };
+  await chrome.storage.local.set({ [AUDIT_PREFIX + meta.id]: meta, [ACTIVE_AUDIT_KEY]: meta.id });
+  activeAudit = meta;
+  return meta;
+}
+
+/* Pages still open on the site have not been left, so Stop records them as
+   they stand; otherwise an audit of a single page would come back empty. */
+async function stopAudit() {
+  await auditReady;
+  const meta = activeAudit;
+  if (!meta) return null;
+  const now = Date.now();
+  for (const st of Object.values(tabs)) {
+    if (!st.url || !inActiveAudit(st.host)) continue;
+    const key = urlKeyOf(st.url);
+    if (key) await writeAuditPage(key, CR_MODEL.analysePage(st.live || {}, st.host), now);
+  }
+  meta.stoppedAt = now;
+  activeAudit = null;
+  await chrome.storage.local.set({ [AUDIT_PREFIX + meta.id]: meta });
+  await chrome.storage.local.remove(ACTIVE_AUDIT_KEY);
+  return meta;
+}
+
+async function listAudits() {
+  const all = await chrome.storage.local.get(null);
+  return Object.entries(all)
+    .filter(([k]) => k.startsWith(AUDIT_PREFIX))
+    .map(([, v]) => v)
+    .sort((a, b) => b.startedAt - a.startedAt);
+}
+
+async function getAudit(id) {
+  const all = await chrome.storage.local.get(null);
+  const prefix = `${AUDIT_PAGE_PREFIX}${id}:`;
+  return {
+    meta: all[AUDIT_PREFIX + id] || null,
+    pages: Object.entries(all).filter(([k]) => k.startsWith(prefix)).map(([, v]) => v)
+  };
+}
+
+async function deleteAudit(id) {
+  if (activeAudit?.id === id) await stopAudit();
+  const all = await chrome.storage.local.get(null);
+  const prefix = `${AUDIT_PAGE_PREFIX}${id}:`;
+  await chrome.storage.local.remove(
+    Object.keys(all).filter((k) => k.startsWith(prefix)).concat(AUDIT_PREFIX + id)
+  );
+}
+
 safe("settings listener", () => {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
@@ -699,8 +848,24 @@ async function noteDocument(tabId, docId, url) {
 
 /* --- what the panel and the chip read ----------------------------------- */
 
+/* The panel shows a few files, not the whole page. */
+function trimBreakdown(a) {
+  return {
+    total: a.total,
+    sameSiteBytes: a.sameSiteBytes,
+    otherDomainBytes: a.otherDomainBytes,
+    otherDomains: a.otherDomains.slice(0, 3),
+    files: a.files,
+    top: a.top.slice(0, 5),
+    heavyImages: a.heavyImages.length,
+    legacyImages: a.legacyImages.length,
+    fonts: a.fonts
+  };
+}
+
 async function snapshotFor(tabId) {
   await ready;
+  await auditReady;
   await pruneTabs();
 
   const st = tabs[String(tabId)] || { host: "", path: "", live: {}, windowId: null };
@@ -749,7 +914,11 @@ async function snapshotFor(tabId) {
     fromCache: st.fromCache || 0,
     openTabs: await countOpenTabs(windowId),
     windowId,
-    measured: ledgerNow.measured
+    measured: ledgerNow.measured,
+    audit: activeAudit,
+    breakdown: st.live && hostOf(st.url || "")
+      ? trimBreakdown(CR_MODEL.analysePage(st.live, st.host))
+      : null
   };
 }
 
@@ -921,6 +1090,32 @@ safe("message channel", () => {
           settings: s
         });
       })();
+      return true;
+    }
+
+    /* Audits. The panel starts and stops them; audit.html reads them. */
+    if (msg?.type?.startsWith("audit-")) {
+      (async () => {
+        await ready;
+        await auditReady;
+        if (msg.type === "audit-start") {
+          const host = tabs[String(msg.tabId)]?.host || "";
+          if (!host) return { ok: false, error: "Not a trackable page." };
+          return { ok: true, audit: await startAudit(host, msg.name) };
+        }
+        if (msg.type === "audit-stop") {
+          return { ok: true, audit: await withLedger(stopAudit) };
+        }
+        if (msg.type === "audit-list") return { ok: true, audits: await listAudits() };
+        if (msg.type === "audit-get") return { ok: true, ...(await getAudit(msg.id)) };
+        if (msg.type === "audit-delete") {
+          await withLedger(() => deleteAudit(msg.id));
+          return { ok: true };
+        }
+        return { ok: false, error: "Unknown audit message." };
+      })()
+        .then(sendResponse)
+        .catch((e) => sendResponse({ ok: false, error: String(e?.message || e) }));
       return true;
     }
 

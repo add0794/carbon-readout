@@ -103,7 +103,10 @@
   button:disabled { opacity: 0.45; cursor: default; }
   button:disabled:hover { color: var(--muted); border-color: var(--line); }
 
-  .banner[hidden] { display: none; }
+  .banner[hidden], button[hidden] { display: none; }
+  .files li { font-size: 10.5px; }
+  .files .f { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; color: var(--muted); }
+  .files .other { color: var(--warn); }
   .banner {
     border: 1px solid #4a3c1d;
     background: #231c0d;
@@ -228,6 +231,23 @@
     <div class="row"><span class="k">Visits</span><span class="v muted" id="site-visits">—</span></div>
     <div class="row"><span class="k">Bytes</span><span class="v" id="weight">—</span></div>
     <div class="row"><span class="k">Energy</span><span class="v" id="energy">—</span></div>
+    <div class="row"><span class="k">This site · other domains</span><span class="v" id="split">—</span></div>
+    <p class="hint" id="findings"></p>
+    <ul class="list files" id="files"></ul>
+  </div>
+
+  <div class="section">
+    <h1>Site audit</h1>
+    <p class="hint" id="audit-status">
+      Audit one site you are responsible for: start, browse its pages and
+      journeys (logged-in areas included), then stop. The report lists each
+      page's heaviest files and what to fix.
+    </p>
+    <div class="btns" style="margin-top:8px">
+      <button class="primary" id="audit-start">Start audit</button>
+      <button class="danger" id="audit-stop" hidden>Stop audit</button>
+      <button id="audit-open">Audit reports</button>
+    </div>
   </div>
 
   <div class="section">

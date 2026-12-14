@@ -254,6 +254,144 @@
     return out;
   }
 
+  /* --- what a page is made of ---------------------------------------------
+     For site builders: which files to fix, not just which types dominate.
+     ---------------------------------------------------------------------- */
+
+  var TOP_FILES = 10;
+  var HEAVY_IMAGE_BYTES = 200000;
+  var LEGACY_IMAGE_BYTES = 50000;
+  var LEGACY_IMAGE = /\.(jpe?g|png|gif|bmp)$/i;
+
+  /* Same site, approximately: one host is the other or a subdomain of it.
+     Without the Public Suffix List a site's own CDN on another domain counts
+     as another domain, so screens say "other domains", not "third parties". */
+  function sameSite(a, b) {
+    if (!a || !b) return false;
+    return a === b || a.slice(-(b.length + 1)) === "." + b || b.slice(-(a.length + 1)) === "." + a;
+  }
+
+  function pathname(url) {
+    try { return new URL(url).pathname; } catch (e) { return ""; }
+  }
+
+  /* live: { url: { bytes, type } } as background.js keeps it per tab. */
+  function analysePage(live, pageHost) {
+    var files = [];
+    var types = {};
+    var total = 0, own = 0, other = 0;
+    var otherHosts = {};
+    var fonts = { count: 0, bytes: 0 };
+
+    for (var url in live || {}) {
+      if (!Object.prototype.hasOwnProperty.call(live, url)) continue;
+      var r = live[url];
+      var bytes = r.bytes || 0;
+      var type = r.type || "other";
+      total += bytes;
+      types[type] = (types[type] || 0) + bytes;
+
+      /* Folded entries past the per-tab cap have no single URL. */
+      if (url.indexOf("overflow:") === 0) { other += bytes; continue; }
+
+      var host = hostOf(url);
+      var mine = sameSite(host, pageHost);
+      if (mine) own += bytes;
+      else {
+        other += bytes;
+        if (host) otherHosts[host] = (otherHosts[host] || 0) + bytes;
+      }
+      if (type === "font") { fonts.count += 1; fonts.bytes += bytes; }
+      files.push({ url: url, bytes: bytes, type: type, sameSite: mine });
+    }
+
+    files.sort(function (a, b) { return b.bytes - a.bytes; });
+    var images = files.filter(function (f) { return f.type === "image"; });
+
+    return {
+      total: total,
+      types: types,
+      sameSiteBytes: own,
+      otherDomainBytes: other,
+      otherDomains: Object.keys(otherHosts)
+        .map(function (h) { return { host: h, bytes: otherHosts[h] }; })
+        .sort(function (a, b) { return b.bytes - a.bytes; })
+        .slice(0, 5),
+      files: files.length,
+      top: files.slice(0, TOP_FILES),
+      heavyImages: images.filter(function (f) { return f.bytes > HEAVY_IMAGE_BYTES; }),
+      legacyImages: images.filter(function (f) {
+        return f.bytes > LEGACY_IMAGE_BYTES && LEGACY_IMAGE.test(pathname(f.url));
+      }),
+      fonts: fonts
+    };
+  }
+
+  /* --- an audit, site-wide -----------------------------------------------
+     pages: the auditpage records background.js writes. Averages follow the
+     ledger's rule (bytes ÷ visits of pages that produced bytes); the file
+     lists come from each page's last measured load, de-duplicated by URL.
+     ---------------------------------------------------------------------- */
+
+  function uniqueFiles(lists, limit) {
+    var byUrl = {};
+    lists.forEach(function (list) {
+      (list || []).forEach(function (f) {
+        var seen = byUrl[f.url];
+        if (!seen) byUrl[f.url] = { url: f.url, bytes: f.bytes, type: f.type, pages: 1 };
+        else { seen.pages += 1; seen.bytes = Math.max(seen.bytes, f.bytes); }
+      });
+    });
+    return Object.keys(byUrl)
+      .map(function (u) { return byUrl[u]; })
+      .sort(function (a, b) { return b.bytes - a.bytes; })
+      .slice(0, limit);
+  }
+
+  function summariseAudit(pages) {
+    var list = pages || [];
+    var bytes = 0, visits = 0, measuredVisits = 0, own = 0, other = 0, maxFonts = 0;
+    var domains = {};
+    var loads = [];
+    list.forEach(function (p) {
+      visits += p.visits || 0;
+      if (p.bytesTotal > 0) {
+        bytes += p.bytesTotal;
+        measuredVisits += p.visits || 1;
+      }
+      own += p.sameSiteTotal || 0;
+      other += p.otherDomainTotal || 0;
+      var l = p.lastLoad;
+      if (!l) return;
+      loads.push(l);
+      maxFonts = Math.max(maxFonts, (l.fonts && l.fonts.count) || 0);
+      (l.otherDomains || []).forEach(function (d) {
+        domains[d.host] = (domains[d.host] || 0) + d.bytes;
+      });
+    });
+    var split = own + other;
+    var heavy = uniqueFiles(loads.map(function (l) { return l.heavyImages; }), Infinity);
+    var legacy = uniqueFiles(loads.map(function (l) { return l.legacyImages; }), Infinity);
+    return {
+      pages: list.length,
+      visits: visits,
+      measuredVisits: measuredVisits,
+      bytesTotal: bytes,
+      averageBytes: measuredVisits ? Math.round(bytes / measuredVisits) : 0,
+      otherDomainShare: split ? other / split : 0,
+      otherDomains: Object.keys(domains)
+        .map(function (h) { return { host: h, bytes: domains[h] }; })
+        .sort(function (a, b) { return b.bytes - a.bytes; })
+        .slice(0, 8),
+      heavyImages: heavy.slice(0, 10),
+      heavyImageCount: heavy.length,
+      legacyImages: legacy.slice(0, 10),
+      legacyImageCount: legacy.length,
+      heaviestFiles: uniqueFiles(loads.map(function (l) { return l.top; }), 10),
+      maxFonts: maxFonts
+    };
+  }
+
   /* --- the ledger summary -------------------------------------------------- */
 
   /* Records written before the running sum existed carry no bytesTotal, so it is
@@ -335,6 +473,11 @@
     retain: retain,
     dayKey: dayKey,
     mergeEntry: mergeEntry,
+    sameSite: sameSite,
+    analysePage: analysePage,
+    summariseAudit: summariseAudit,
+    HEAVY_IMAGE_BYTES: HEAVY_IMAGE_BYTES,
+    LEGACY_IMAGE_BYTES: LEGACY_IMAGE_BYTES,
     freshEntries: freshEntries,
     cumulativeBytes: cumulativeBytes,
     summariseLedger: summariseLedger

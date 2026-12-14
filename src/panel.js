@@ -160,6 +160,9 @@ function paint(snap) {
   $("weight").textContent = formatBytes(pageBytes);
   $("energy").textContent = formatWh(pageBytes);
 
+  paintBreakdown(snap.breakdown);
+  paintAudit(snap.audit, snap.host);
+
   /* by site: committed pages plus whatever is open right now. The visit count
      on each row is the only place visits appear — ×1 included. */
   const combined = Object.entries(sites).map(([host, v]) => ({
@@ -259,6 +262,103 @@ function paint(snap) {
         `${measuredPages} so far.`;
 
   $("open-assessment").disabled = !m.pages;
+}
+
+/* --- what this page is made of ------------------------------------------ */
+
+function fileName(url) {
+  try {
+    const u = new URL(url);
+    const last = u.pathname.split("/").filter(Boolean).pop();
+    return last ? decodeURIComponent(last) : u.hostname;
+  } catch {
+    return url;
+  }
+}
+
+function paintBreakdown(b) {
+  const list = $("files");
+  list.textContent = "";
+  if (!b || !b.total) {
+    $("split").textContent = "—";
+    $("findings").textContent = "";
+    return;
+  }
+
+  const pct = (n) => Math.round((n / b.total) * 100);
+  $("split").textContent = `${pct(b.sameSiteBytes)}% · ${pct(b.otherDomainBytes)}%`;
+  $("split").title = b.otherDomains.length
+    ? "Largest other domains: " +
+      b.otherDomains.map((d) => `${d.host} ${formatBytes(d.bytes)}`).join(", ")
+    : "Everything came from this site.";
+
+  const notes = [];
+  if (b.heavyImages) notes.push(plural(b.heavyImages, "image") + " over 200 KB");
+  if (b.legacyImages) notes.push(plural(b.legacyImages, "JPEG/PNG image") + " that could be AVIF or WebP");
+  if (b.fonts.count > 2) notes.push(`${b.fonts.count} font files, ${formatBytes(b.fonts.bytes)}`);
+  $("findings").textContent = notes.length
+    ? "Worth a look: " + notes.join(" · ") + "."
+    : `Heaviest of ${plural(b.files, "file")}:`;
+
+  for (const f of b.top) {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "f" + (f.sameSite ? "" : " other");
+    name.textContent = fileName(f.url);
+    name.title = f.url + (f.sameSite ? "" : " (another domain)");
+    const size = document.createElement("span");
+    size.textContent = formatBytes(f.bytes);
+    li.append(name, size);
+    list.append(li);
+  }
+}
+
+/* --- site audit ------------------------------------------------------------ */
+
+const AUDIT_HINT = $("audit-status").textContent.replace(/\s+/g, " ").trim();
+
+function paintAudit(audit, host) {
+  const running = Boolean(audit);
+  $("audit-start").hidden = running;
+  $("audit-stop").hidden = !running;
+  $("audit-start").disabled = !host;
+
+  if (running) {
+    $("audit-status").textContent =
+      `Auditing ${audit.host} since ${formatSince(audit.startedAt)} · ` +
+      `${plural(audit.pages, "page")}, ${plural(audit.visits, "visit")}. ` +
+      "Pages are added as you leave them; Stop adds the ones still open." +
+      (audit.truncated ? " The 1,000-page limit has been reached." : "");
+  } else {
+    $("audit-status").textContent = AUDIT_HINT;
+  }
+}
+
+$("audit-start").addEventListener("click", async () => {
+  const tabId = await activeTabId();
+  const host = $("site").textContent;
+  const name = window.prompt(
+    `Name this audit of ${host}:`,
+    `${host} — ${new Date().toLocaleDateString()}`
+  );
+  if (name === null) return;
+  const res = await chrome.runtime.sendMessage({ type: "audit-start", tabId, name });
+  if (!res?.ok) window.alert(res?.error || "Could not start the audit.");
+  render();
+});
+
+$("audit-stop").addEventListener("click", async () => {
+  const res = await chrome.runtime.sendMessage({ type: "audit-stop" });
+  render();
+  if (res?.audit) openAuditReport(res.audit.id);
+});
+
+$("audit-open").addEventListener("click", () => openAuditReport());
+
+function openAuditReport(id) {
+  chrome.tabs.create({
+    url: chrome.runtime.getURL("audit.html") + (id ? `#${id}` : "")
+  });
 }
 
 /* --- actions ------------------------------------------------------------ */

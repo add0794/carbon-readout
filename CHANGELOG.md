@@ -2,6 +2,12 @@
 
 ## 8.17.0
 
+### Site audits
+- **Start audit / Stop audit** in the panel records one site's pages, with what each is made of, independently of page history. Pages still open when the audit stops are included.
+- **Audit report** (`audit.html`): headline cards, a "what to fix first" list (large images, other-domain share and the largest other domains, JPEG/PNG that could be AVIF/WebP, font count, heaviest files across the site), and every page with its ten heaviest files. Prints, and downloads as CSV or JSON with the method and settings.
+- **Live breakdown in the panel**: this site vs other domains, the five heaviest files, and flags for large or legacy-format images and font load.
+- Stored one key per audited page; up to 1,000 pages per audit.
+
 ### Method
 - **Default grid is 458 gCO₂e/kWh**, Ember's 2025 world average, replacing 494 (Ember 2022, still the Sustainable Web Design Model's own default). Figures read about 8% lower than tools that keep 494. The source is named in the assessment and the export.
 - **Embodied energy always uses the global grid.** A local grid setting now applies to operational energy only, as the model recommends; it had understated embodied emissions several times over for clean-grid countries.

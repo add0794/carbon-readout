@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Site audit</title>
+<style>
+  :root {
+    --bg: #0f1512; --card: #17211c; --card2: #131b17; --line: #24322b;
+    --ink: #e8f0ea; --muted: #8fa79a; --dim: #6f8a7c;
+    --accent: #5ed18f; --warn: #e0b155; --bad: #e07b6a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 24px 64px; background: var(--bg); color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 24px; letter-spacing: -0.02em; margin: 0 0 6px; font-weight: 650; }
+  h2 {
+    font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+    font-weight: 650; margin: 0 0 12px; padding-bottom: 7px; border-bottom: 1px solid var(--line);
+  }
+  section { margin-bottom: 26px; }
+  .meta { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0 22px; }
+  button, select {
+    background: transparent; color: var(--muted); border: 1px solid var(--line);
+    border-radius: 7px; padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  select { background: var(--card2); color: var(--ink); max-width: 420px; }
+  button:hover { color: var(--ink); border-color: var(--accent); }
+  button.danger:hover { color: var(--bad); border-color: var(--bad); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card .k { font-size: 11px; color: var(--muted); }
+  .card .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--accent); }
+  .card .f { font-size: 11px; color: var(--dim); }
+  .finding { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; }
+  .finding .t { font-weight: 600; }
+  .finding .w { color: var(--muted); font-size: 13px; margin: 2px 0 6px; }
+  .finding ul { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); }
+  .finding li span { color: var(--ink); font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11.5px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.page { cursor: pointer; }
+  tr.page:hover td { background: var(--card2); }
+  tr.detail td { background: var(--card2); color: var(--muted); font-size: 12px; }
+  tr.detail ol { margin: 4px 0; padding-left: 20px; }
+  .other { color: var(--warn); }
+  .path { word-break: break-all; }
+  .empty { color: var(--muted); padding: 24px 0; }
+  .note { color: var(--dim); font-size: 12px; margin-top: 8px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 720px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+  @media print {
+    body { background: #fff; color: #111; padding: 0; }
+    .bar { display: none; }
+    .card, .finding { border-color: #ccc; background: #fff; }
+    .card .v { color: #111; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Site audit</h1>
+  <div class="meta" id="meta">Reading audits…</div>
+
+  <div class="bar">
+    <select id="pick" aria-label="Choose an audit"></select>
+    <button id="print">Print or save as PDF</button>
+    <button id="export-csv">Download CSV</button>
+    <button id="export-json">Download JSON</button>
+    <button class="danger" id="delete">Delete audit</button>
+  </div>
+
+  <div class="empty" id="none" hidden>
+    No audits yet. Open the side panel (⌘⇧E / Ctrl+Shift+E) on a site you
+    are responsible for, press <b>Start audit</b>, browse its pages, then press
+    <b>Stop audit</b>.
+  </div>
+
+  <div id="report" hidden>
+    <section>
+      <div class="cards">
+        <div class="card"><div class="k">Pages</div><div class="v" id="c-pages">—</div><div class="f" id="f-pages"></div></div>
+        <div class="card"><div class="k">Average per visit</div><div class="v" id="c-avg">—</div><div class="f" id="f-avg"></div></div>
+        <div class="card"><div class="k">From other domains</div><div class="v" id="c-other">—</div><div class="f">third parties and CDNs</div></div>
+        <div class="card"><div class="k">Images over 200 KB</div><div class="v" id="c-heavy">—</div><div class="f" id="f-heavy"></div></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>What to fix first</h2>
+      <div id="findings"></div>
+    </section>
+
+    <section>
+      <h2>Pages</h2>
+      <table>
+        <thead><tr>
+          <th>Page</th><th class="num">Last load</th><th class="num">Avg / visit</th>
+          <th class="num">CO₂e / visit</th><th class="num">Other domains</th><th class="num">Visits</th>
+        </tr></thead>
+        <tbody id="pages"></tbody>
+      </table>
+      <p class="note">Click a page for its heaviest files from its last measured load. Files from other domains are marked in amber. "Other domains" cannot tell a site's own CDN on a separate domain from a third party.</p>
+    </section>
+
+    <p class="note" id="method"></p>
+  </div>
+</div>
+<script src="src/model.js"></script>
+<script src="src/audit.js"></script>
+</body>
+</html>

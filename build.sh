@@ -7,7 +7,7 @@
 b="$1"
 [ -f "manifest.$b.json" ] || { echo "usage: sh build.sh chrome|firefox [--watch]" >&2; exit 1; }
 
-SOURCES="src panel.html assessment.html manifest.chrome.json manifest.firefox.json"
+SOURCES="src panel.html assessment.html audit.html manifest.chrome.json manifest.firefox.json"
 
 json_version() { sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$1" | head -n 1; }
 js_version() { sed -n "s/^const $2 = \"\([^\"]*\)\";/\1/p" "$1"; }
@@ -27,7 +27,7 @@ build() (
 
   rm -rf "dist/$b"
   mkdir -p "dist/$b"
-  cp -R src panel.html assessment.html "dist/$b/"
+  cp -R src panel.html assessment.html audit.html "dist/$b/"
   cp "manifest.$b.json" "dist/$b/manifest.json"
   echo "built dist/$b ($v) at $(date +%H:%M:%S)"
 )
