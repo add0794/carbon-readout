@@ -5,7 +5,12 @@
   "description": "Live CO2e per page and per window session, plus a per-visit averaged assessment for sustainability reporting.",
   "browser_specific_settings": {
     "gecko": {
-      "strict_min_version": "115.0"
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   },
   "permissions": [
@@ -13,9 +18,14 @@
     "storage",
     "unlimitedStorage"
   ],
-  "host_permissions": ["<all_urls>"],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   "background": {
-    "scripts": ["src/model.js", "src/background.js"]
+    "scripts": [
+      "src/model.js",
+      "src/background.js"
+    ]
   },
   "sidebar_action": {
     "default_panel": "panel.html",
@@ -24,8 +34,13 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["src/model.js", "src/content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/model.js",
+        "src/content.js"
+      ],
       "all_frames": true,
       "run_at": "document_start"
     }

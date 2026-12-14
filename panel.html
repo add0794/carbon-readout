@@ -103,6 +103,7 @@
   button:disabled { opacity: 0.45; cursor: default; }
   button:disabled:hover { color: var(--muted); border-color: var(--line); }
 
+  .banner[hidden] { display: none; }
   .banner {
     border: 1px solid #4a3c1d;
     background: #231c0d;
@@ -155,7 +156,7 @@
   .hint { color: var(--muted); font-size: 10.5px; margin: 4px 0 0; line-height: 1.5; }
   .hint b { color: var(--ink); font-weight: 600; }
   .hint.method { color: var(--dim); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
-  input[type="number"] {
+  input[type="number"], select {
     width: 74px;
     background: var(--card2);
     border: 1px solid var(--line);
@@ -197,6 +198,18 @@
   <div class="site" id="site">Waiting for a page…</div>
   <div class="path" id="path">&nbsp;</div>
 
+  <div class="banner" id="history-notice" hidden>
+    <b>Keep a page history for the assessment?</b>
+    Carbon Readout can record each page you leave: its address, how much it
+    downloaded and the day you visited. The record stays in this browser and is
+    never sent anywhere. It is deleted after 90 days, and you can keep sites
+    only, change the period or clear it in Settings below.
+    <div class="btns" style="margin-top:8px">
+      <button class="primary" id="history-on">Turn on page history</button>
+      <button id="history-off">Not now</button>
+    </div>
+  </div>
+
 
   <div class="card">
     <div class="label">This window · session total</div>
@@ -237,8 +250,8 @@
     </div>
 
     <p class="hint">
-      Every page you visit is recorded automatically when you leave it — no
-      sitemap, no crawl, nothing to configure. <b>Open assessment</b> opens the
+      With page history on, every page you visit is recorded when you leave
+      it — no sitemap, no crawl, nothing else to configure. <b>Open assessment</b> opens the
       sustainability dashboard in a new tab, filled from those recordings.
       <br />
       The record keeps a running sum: the average divides everything a page has
@@ -265,6 +278,32 @@
       <label for="grid">Grid intensity (gCO₂e/kWh)</label>
       <input type="number" id="grid" min="1" max="1200" step="1" />
     </div>
+
+    <div class="setting">
+      <label for="history">Page history</label>
+      <select id="history">
+        <option value="off">Off</option>
+        <option value="pages">Full addresses</option>
+        <option value="sites">Sites only</option>
+      </select>
+    </div>
+
+    <div class="setting">
+      <label for="retention">Delete history after</label>
+      <select id="retention">
+        <option value="30">30 days</option>
+        <option value="90">90 days</option>
+        <option value="365">1 year</option>
+        <option value="0">Never</option>
+      </select>
+    </div>
+
+    <p class="hint">
+      Page history feeds the assessment and stays in this browser. <b>Sites
+      only</b> keeps <code>example.com</code> instead of full addresses and
+      folds what is already recorded into sites. Turning history off stops
+      recording; use <b>Clear recorded pages</b> to delete what is kept.
+    </p>
 
     <div class="btns" style="margin-top:10px">
       <button class="danger" id="reset">Reset this window's session</button>

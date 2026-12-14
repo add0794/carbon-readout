@@ -318,7 +318,7 @@
     </label>
     <label for="grid">
       Grid intensity (gCO₂e/kWh)
-      <input type="number" id="grid" min="1" max="1200" step="1" value="494" />
+      <input type="number" id="grid" min="1" max="1200" step="1" value="458" />
     </label>
   </div>
 
@@ -353,7 +353,7 @@
     <div class="method" id="method">
       <strong>How this is worked out.</strong> Estimated from data transferred, not
       measured from a wall socket.
-      <span class="formula" id="formula">CO₂e = bytes ÷ 1e9 × kWh/GB × gCO₂e/kWh</span>
+      <span class="formula" id="formula">CO₂e = GB × kWh/GB × gCO₂e/kWh</span>
       <span class="caveat" id="caveat"></span>
     </div>
   </section>

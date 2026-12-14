@@ -211,7 +211,8 @@ function runChip() {
     "pointer-events: none"
   ].join(";");
 
-  const root = host.attachShadow({ mode: "open" });
+  /* Closed, so the page's own scripts cannot read the figures. */
+  const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `
     <style>
       :host { all: initial; }
@@ -296,7 +297,9 @@ function runChip() {
       }
     </style>
 
-    <div class="chip" id="chip" role="status" aria-live="polite" aria-label="Carbon readout">
+    <!-- Not a live region: it updates every 2 s, and announcing each update
+         would flood a screen reader. -->
+    <div class="chip" id="chip" role="group" aria-label="Carbon readout">
       <span class="dot" aria-hidden="true"></span>
       <span class="v" id="v">—</span>
       <span class="u" aria-hidden="true">CO₂e</span>
@@ -388,7 +391,7 @@ function runChip() {
     const model = cfg.embodied ? "operational + embodied" : "operational only";
     chip.title =
       (snap.host ? `${snap.host} — this page, live\n` : "Not a trackable page\n") +
-      `${bytes} bytes × ${M.kwhPerGb(cfg.embodied).toFixed(3)} kWh/GB × ${cfg.grid} gCO₂e/kWh ` +
+      `${M.formatBytes(bytes)}: ${M.formula(cfg.grid, cfg.embodied)} ` +
       `(${model})\n` +
       "This is an estimate from page weight, not a measurement.\n" +
       "Hide for good: side panel → Show on-page readout.";

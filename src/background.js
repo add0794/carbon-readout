@@ -177,13 +177,26 @@ function classify(url, initiatorType) {
   return "other";
 }
 
+const SETTING_DEFAULTS = {
+  grid: CR_MODEL.DEFAULT_GRID,
+  readout: true,
+  embodied: false,
+  /* Page history is recorded only after the user turns it on in the panel:
+     "unset" (never asked), "off", "pages" or "sites" (origin only). */
+  history: "unset",
+  /* Older history is deleted; 0 keeps everything until cleared. */
+  retentionDays: 90
+};
+
 async function settings() {
-  return chrome.storage.local.get({
-    grid: 494,
-    readout: true,
-    embodied: false
-  });
+  return chrome.storage.local.get(SETTING_DEFAULTS);
 }
+
+/* The two settings recordPage needs, kept in memory. */
+let prefs = { history: "unset", retentionDays: 90 };
+const prefsReady = settings()
+  .then((s) => { prefs = { history: s.history, retentionDays: s.retentionDays }; })
+  .catch(() => {});
 
 /* --- tab and session state ---------------------------------------------- */
 
@@ -329,7 +342,13 @@ function recordPage(st) {
   st.lastRecordKey = key;
   st.lastRecordAt = now;
 
-  return withLedger(() => writePage(key, host, total, types, measuredNow, now));
+  const url = st.url;
+  return withLedger(async () => {
+    await prefsReady;
+    if (prefs.history !== "pages" && prefs.history !== "sites") return;
+    const k = prefs.history === "sites" ? CR_MODEL.siteKeyOf(url) : key;
+    await writePage(k, host, total, types, measuredNow, now);
+  });
 }
 
 async function writePage(key, host, total, types, measuredNow, now) {
@@ -405,6 +424,7 @@ async function writePage(key, host, total, types, measuredNow, now) {
       for (const k of drop) delete pages[k];
     }
     ledgerChanged();
+    if (now - lastRetention > RETENTION_EVERY_MS) await applyRetention();
   } catch (e) {
     console.warn("[carbon-readout] could not record page:", e);
   }
@@ -452,8 +472,76 @@ async function loadLedger() {
     console.warn("[carbon-readout] could not read the ledger:", e);
   }
   ledgerMap = map;
+  await applyRetention();
   return map;
 }
+
+/* --- retention and sites-only -------------------------------------------
+   Both rewrite stored records, so both run inside withLedger (or from
+   loadLedger, which it awaits). */
+
+const DAY_MS = 86400000;
+const RETENTION_EVERY_MS = 3600000;
+let lastRetention = 0;
+
+async function applyRetention() {
+  lastRetention = Date.now();
+  await prefsReady;
+  const days = Number(prefs.retentionDays) || 0;
+  if (!days || !ledgerMap) return;
+  const cutoff = Date.now() - days * DAY_MS;
+
+  const set = {};
+  const remove = [];
+  for (const [k, rec] of Object.entries(ledgerMap)) {
+    const kept = CR_MODEL.retain(rec, cutoff);
+    if (kept === rec) continue;
+    if (kept) {
+      ledgerMap[k] = kept;
+      set[PAGE_PREFIX + k] = kept;
+    } else {
+      delete ledgerMap[k];
+      remove.push(PAGE_PREFIX + k);
+    }
+  }
+  try {
+    if (remove.length) await chrome.storage.local.remove(remove);
+    if (Object.keys(set).length) await chrome.storage.local.set(set);
+  } catch (e) {
+    console.warn("[carbon-readout] could not apply retention:", e);
+  }
+  if (remove.length || Object.keys(set).length) ledgerChanged();
+}
+
+/* Switching to sites-only folds every page record into its site's record, so
+   the full addresses are gone from storage, not just hidden. */
+async function convertToSites() {
+  const map = await ledgerPages();
+  const sites = CR_MODEL.toSites(map);
+  const oldKeys = Object.keys(map).filter((k) => !(k in sites));
+  try {
+    await chrome.storage.local.set(
+      Object.fromEntries(Object.entries(sites).map(([k, v]) => [PAGE_PREFIX + k, v]))
+    );
+    if (oldKeys.length) await chrome.storage.local.remove(oldKeys.map((k) => PAGE_PREFIX + k));
+  } catch (e) {
+    console.warn("[carbon-readout] could not convert to sites:", e);
+    return;
+  }
+  for (const k of Object.keys(map)) delete map[k];
+  Object.assign(map, sites);
+  ledgerChanged();
+}
+
+safe("settings listener", () => {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if (changes.history) prefs.history = changes.history.newValue;
+    if (changes.retentionDays) prefs.retentionDays = changes.retentionDays.newValue;
+    if (changes.history?.newValue === "sites") withLedger(convertToSites);
+    if (changes.retentionDays) withLedger(applyRetention);
+  });
+});
 
 function ledgerChanged() {
   ledgerView = null;

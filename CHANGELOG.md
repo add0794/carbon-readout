@@ -2,6 +2,18 @@
 
 ## 8.17.0
 
+### Method
+- **Default grid is 458 gCO₂e/kWh**, Ember's 2025 world average, replacing 494 (Ember 2022, still the Sustainable Web Design Model's own default). Figures read about 8% lower than tools that keep 494. The source is named in the assessment and the export.
+- **Embodied energy always uses the global grid.** A local grid setting now applies to operational energy only, as the model recommends; it had understated embodied emissions several times over for clean-grid countries.
+- **Every screen shows the same formula**, from `CR_MODEL.formula()`. The assessment's caveat no longer says "operational energy only" with embodied energy on.
+- **Exports carry the extension version, method, formula and grid source**; CSV rows carry the grid and embodied setting.
+
+### Privacy
+- **Page history is off until you turn it on.** The panel asks once; nothing is recorded to the ledger before that. Users upgrading from an earlier version are asked too, and recording pauses until they answer.
+- **History is deleted after 90 days by default** (30 days, 1 year or never are the other choices). Per-day totals let old days be removed without losing recent ones.
+- **Sites only** keeps origins instead of full addresses, and folds existing records into their sites.
+- `PRIVACY.md`: a privacy policy for the store listings (date and contact to fill in).
+
 ### Fixed
 - **Single-page apps re-charged earlier routes.** A route change cleared `seen`, so every Resource Timing entry still in the buffer was reported again and charged to the new route, along with the document download. A `startTime` watermark now excludes earlier routes; the document download counts once.
 - **A page was still recorded twice on navigation.** `tabs.onUpdated` began the view and the document's `hello` began it again, recording a partial visit. The `hello` now claims a view `tabs.onUpdated` began.
@@ -24,6 +36,8 @@
 - **The badge and the side panel refresh every 2 s** instead of every 1 s and 0.8 s; the panel still refreshes at once on tab events.
 
 ### Added
+- Firefox manifest declares `data_collection_permissions: none`, now required for new add-ons, and requires Firefox 140.
+- The on-page badge is no longer a live region (it flooded screen readers with an announcement every update) and uses a closed shadow root, so page scripts cannot read it.
 - `manifest.chrome.json`, `manifest.firefox.json` and `build.sh`, which builds `dist/chrome/` and `dist/firefox/` and refuses to build when versions disagree.
 - CSV and JSON export in the assessment.
 - Tests for the byte merge, the route filter, URL keys and day keys.

@@ -4,7 +4,7 @@ A free extension that shows roughly how much carbon dioxide the web page you are
 
 ![badge](https://img.shields.io/badge/version-8.17.0-5ed18f)
 
-Chrome 116+ and Firefox 115+. Safari is not supported.
+Chrome 116+ and Firefox 140+. Safari is not supported.
 
 ---
 
@@ -13,10 +13,10 @@ Chrome 116+ and Firefox 115+. Safari is not supported.
 A small badge at the top centre of every page:
 
 ```
-● 140.8 mg CO₂e   this page · 1.50 MB   ×
+● 133.3 mg CO₂e   this page · 1.50 MB   ×
 ```
 
-Left to right: this page has used 140.8 milligrams of CO₂e and has downloaded 1.5 megabytes. The window's total is in the side panel.
+Left to right: this page has used 133.3 milligrams of CO₂e and has downloaded 1.5 megabytes. The window's total is in the side panel.
 
 Press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side panel:
 
@@ -26,7 +26,7 @@ Press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side
 - **By site** — every site ranked, with `×3`-style markers for repeat visits and a `now` tag on the current one
 - **Settings** — show or hide the badge, include embodied energy, grid intensity, reset
 
-Press ⌘⇧A (Ctrl+Shift+A), or **Open assessment** in the panel, for the assessment: every page you have left, averaged per visit, filterable by period, with type breakdown and recommendations. It prints to PDF and downloads as CSV or JSON.
+Press ⌘⇧A (Ctrl+Shift+A), or **Open assessment** in the panel, for the assessment: every page you have left, averaged per visit (once you turn on page history — the panel asks the first time you open it), filterable by period, with type breakdown and recommendations. It prints to PDF and downloads as CSV or JSON.
 
 Nothing to click while browsing. If the badge covers a site's own header, the × shrinks it to a dot; click the dot to bring it back.
 
@@ -51,7 +51,7 @@ The dialog accepts a folder, not a file — every file is greyed out until you g
 
 ## Install — Firefox
 
-You will need Firefox 115 or newer.
+You will need Firefox 140 or newer.
 
 1. `sh build.sh firefox` — builds `dist/firefox/`, with `manifest.firefox.json` copied in as `manifest.json`
 2. Open `about:debugging` → **This Firefox** → **Load Temporary Add-on…**
@@ -85,6 +85,7 @@ carbon-readout/
 ├── build.sh              copies one browser's build into dist/<browser>/; --watch rebuilds on save
 ├── METHODOLOGY.md        how the number is calculated
 ├── CHANGELOG.md
+├── PRIVACY.md            privacy policy (store listings link to it)
 ├── LICENSE               Apache 2.0
 └── readme.md
 ```
@@ -98,9 +99,15 @@ Both browsers require the file to be named exactly `manifest.json` at the root o
 It is an estimate, not a measurement.
 
 - **It counts downloaded data only.** No CPU or GPU work, and no hardware manufacturing cost unless you switch it on.
-- **It reads about 35% below Website Carbon by default.** 0.096 g per MB here against 0.148 g there, because this counts the electricity used to run things and leaves out what it cost to build the equipment. A switch in the panel includes it.
+- **It reads about 40% below Website Carbon by default.** 0.089 g per MB here against 0.148 g there. Most of the gap is that this counts the electricity used to run things and leaves out what it cost to build the equipment; a switch in the panel includes it (0.137 g/MB). The rest is the grid figure: 458 gCO₂e/kWh here, Ember's 2025 world average, against the 494 (2022) Website Carbon still uses.
 - **Streaming and polling are under-counted.** Traffic that arrives without a stated size cannot be measured.
 - **Compare, don't total.** Excellent at showing one site is ten times heavier than another; not precise enough to claim what your browsing caused.
+
+## Privacy
+
+Nothing leaves your browser: the extension makes no network requests of its own. The badge and the session totals live in memory and session storage and are gone when the browser closes. The **page history** behind the assessment is off until you turn it on in the panel; you can keep full addresses or sites only, and it is deleted after 90 days unless you choose otherwise. The full policy is in **[PRIVACY.md](PRIVACY.md)**.
+
+---
 
 The method, the constants, their sources and the assumptions are set out in full in **[METHODOLOGY.md](METHODOLOGY.md)**. Version history is in **[CHANGELOG.md](CHANGELOG.md)**.
 

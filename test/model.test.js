@@ -17,7 +17,8 @@ const ctx = vm.createContext({ URL });
 vm.runInContext(fs.readFileSync(path.join(ROOT, "src/model.js"), "utf8"), ctx);
 const {
   co2, kwhPerGb, summariseLedger, MIN_MEASURED_PAGES,
-  mergeEntry, freshEntries, urlKeyOf, hostOf, dayKey, RECOUNT_AFTER_MS
+  mergeEntry, freshEntries, urlKeyOf, hostOf, dayKey, RECOUNT_AFTER_MS,
+  DEFAULT_GRID, siteKeyOf, toSites, retain
 } = ctx.CR_MODEL;
 
 /* --- 1. the arithmetic a tester checked by hand -------------------------
@@ -189,4 +190,56 @@ test("open bytes count toward the average", () => {
   ]);
   assert.equal(s.measuredPages, 1);
   assert.equal(s.averageBytes, 400000);
+});
+
+/* --- 11. grid -------------------------------------------------------------
+   The default is Ember's 2025 world average. Embodied energy stays at that
+   global figure whatever the user's grid: applying a clean local grid to it
+   understated manufacturing emissions several times over.
+   ---------------------------------------------------------------------- */
+
+test("the default grid is 458 and 802 KB costs 71 mg", () => {
+  assert.equal(DEFAULT_GRID, 458);
+  assert.equal(Math.round(co2(802000, undefined, false) * 1000), 71);
+});
+
+test("embodied energy uses the global grid, operational the user's", () => {
+  const g = co2(1e9, 100, true);
+  assert.equal(Math.round(g * 1000) / 1000, Math.round((0.194 * 100 + 0.106 * 458) * 1000) / 1000);
+});
+
+/* --- 12. sites only and retention -------------------------------------- */
+
+test("sites only folds pages into their origin", () => {
+  assert.equal(siteKeyOf("https://www.a.test/x/y?q=1"), "https://www.a.test/");
+  const sites = toSites({
+    "https://a.test/one": { host: "a.test", bytes: 100, bytesTotal: 300, visits: 2,
+      lastSeen: 5, days: { "2026-12-01": { bytes: 300, visits: 2, types: { image: 300 } } } },
+    "https://a.test/two": { host: "a.test", bytes: 50, bytesTotal: 50, visits: 1,
+      lastSeen: 9, days: { "2026-12-01": { bytes: 50, visits: 1, types: { script: 50 } } } }
+  });
+  const keys = Object.keys(sites);
+  assert.deepEqual(keys, ["https://a.test/"]);
+  const r = sites["https://a.test/"];
+  assert.equal(r.bytesTotal, 350);
+  assert.equal(r.visits, 3);
+  assert.equal(r.bytes, 50, "last load from the newer record");
+  assert.equal(r.days["2026-12-01"].bytes, 350);
+  assert.equal(r.days["2026-12-01"].types.image, 300);
+});
+
+test("retention drops old days and rebuilds the totals", () => {
+  const rec = {
+    bytes: 10, bytesTotal: 1010, visits: 3, measuredLoads: 3, lastSeen: Date.UTC(2026, 11, 10),
+    days: {
+      "2026-01-01": { bytes: 1000, visits: 2, types: { image: 1000 } },
+      "2026-12-10": { bytes: 10, visits: 1, types: { css: 10 } }
+    }
+  };
+  const kept = retain(rec, Date.UTC(2026, 10, 1));
+  assert.equal(kept.bytesTotal, 10);
+  assert.equal(kept.visits, 1);
+  assert.deepEqual(Object.keys(kept.days), ["2026-12-10"]);
+  assert.equal(retain(rec, Date.UTC(2026, 11, 31)), null, "nothing left");
+  assert.equal(retain(rec, 0), rec, "0 keeps everything");
 });

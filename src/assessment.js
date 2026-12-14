@@ -38,6 +38,7 @@ var grid = M.DEFAULT_GRID;
 var embodied = false;
 var gridIsUserSet = false;
 var workerVersion = "";
+var historyMode = "pages";
 
 /* --- formatting ---------------------------------------------------------- */
 
@@ -82,10 +83,6 @@ function shortLabel(url, host) {
 }
 
 /* --- the arithmetic, from model.js -------------------------------------- */
-
-function kwh() {
-  return M.kwhPerGb(embodied);
-}
 
 function co2(bytes) {
   return M.co2(bytes, grid, embodied);
@@ -248,9 +245,12 @@ function renderScope(agg) {
 
   if (!agg.pages) {
     el.innerHTML =
-      "<strong>" + label + "</strong> · nothing recorded yet. Browse a few " +
-      "sites, then leave them — a page is recorded when you navigate away or " +
-      "close its tab.";
+      "<strong>" + label + "</strong> · nothing recorded yet. " +
+      (historyMode === "pages" || historyMode === "sites"
+        ? "Browse a few sites, then leave them — a page is recorded when you " +
+          "navigate away or close its tab."
+        : "Page history is off. Turn it on in the side panel (⌘⇧E) under " +
+          "Settings → Page history.");
     return;
   }
 
@@ -292,20 +292,21 @@ function renderScope(agg) {
 }
 
 function renderMethod() {
-  $("formula").textContent =
-    "CO₂e = bytes ÷ 1,000,000,000 × " + kwh().toFixed(3) + " kWh/GB × " +
-    fmtInt(grid) + " gCO₂e/kWh";
+  $("formula").textContent = "CO₂e = " + M.formula(grid, embodied);
 
+  var custom = grid !== M.DEFAULT_GRID;
   $("caveat").textContent =
-    "Energy intensity " + M.KWH_OPS + " kWh/GB operational" +
+    M.METHOD + ". Energy intensity " + M.KWH_OPS + " kWh/GB operational" +
     (embodied
-      ? " plus " + M.KWH_EMB + " kWh/GB embodied (manufacturing), as set in the panel"
+      ? " plus " + M.KWH_EMB + " kWh/GB embodied (manufacturing, always at the " +
+        M.GLOBAL_GRID + " gCO₂e/kWh global average), as set in the panel"
       : ", embodied energy excluded (the panel switch adds " + M.KWH_EMB + ")") +
     "; grid intensity " + fmtInt(grid) + " gCO₂e/kWh" +
-    (gridIsUserSet ? "" : " — Ember's world average") +
-    ". Boundary: operational energy only. CPU and GPU work, green hosting, " +
-    "streaming without a stated size, and bytes from blocked or unmeasured " +
-    "third parties are excluded, so real figures are likely higher.";
+    (custom ? " (your setting)" : " (" + M.GRID_SOURCE + ")") +
+    ". Boundary: " + (embodied ? "operational and embodied energy" : "operational energy only") +
+    ". CPU and GPU work, green hosting, streaming without a stated size, and " +
+    "bytes from blocked or unmeasured third parties are excluded, so real " +
+    "figures are likely higher.";
 }
 
 function renderTypeBars() {
@@ -447,7 +448,7 @@ function renderRecs(agg) {
       tag: "Medium", cls: "med"
     });
 
-    if (gridIsUserSet) {
+    if (grid !== M.DEFAULT_GRID) {
       items.push({
         title: "Host where the electricity is cleaner",
         why: "The carbon figure is bytes multiplied by grid intensity. Moving " +
@@ -737,6 +738,7 @@ function fetchFromExtension() {
       /* Honouring the embodied switch is what stops this page disagreeing with
          the panel when the switch is on. */
       embodied = Boolean(res.settings.embodied);
+      historyMode = res.settings.history || "unset";
 
       if (!gridIsUserSet) {
         var g = Number(res.settings.grid);
@@ -844,7 +846,13 @@ function csvCell(v) {
 }
 
 $("export-csv").addEventListener("click", function () {
-  var rows = exportRows();
+  /* Each row carries the settings it was computed with, so a CSV stands alone. */
+  var rows = exportRows().map(function (r) {
+    r.gridGCO2ePerKWh = grid;
+    r.embodied = embodied;
+    r.method = M.METHOD;
+    return r;
+  });
   if (!rows.length) return;
   var cols = Object.keys(rows[0]);
   var lines = [cols.join(",")].concat(rows.map(function (r) {
@@ -857,10 +865,17 @@ $("export-json").addEventListener("click", function () {
   var agg = aggregate();
   download(exportName("json"), "application/json", JSON.stringify({
     generated: new Date().toISOString(),
+    extensionVersion: chrome.runtime.getManifest().version,
+    workerVersion: workerVersion || null,
+    method: M.METHOD,
+    formula: M.formula(grid, embodied),
     periodDays: periodDays || null,
     gridGCO2ePerKWh: grid,
-    kWhPerGB: kwh(),
+    gridSource: grid === M.DEFAULT_GRID ? M.GRID_SOURCE : "user setting",
+    operationalKWhPerGB: M.KWH_OPS,
     embodied: embodied,
+    embodiedKWhPerGB: embodied ? M.KWH_EMB : 0,
+    embodiedGridGCO2ePerKWh: embodied ? M.GLOBAL_GRID : null,
     summary: agg,
     pages: exportRows()
   }, null, 2));

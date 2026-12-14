@@ -17,11 +17,11 @@ bytes  →  gigabytes  →  kilowatt-hours  →  grams of CO₂e
 | Constant | Value | Meaning |
 |---|---|---|
 | Energy intensity | **0.194 kWh/GB** | Electricity to move and render one gigabyte, operational only |
-| Grid intensity | **494 gCO₂e/kWh** | Carbon emitted per kilowatt-hour, world average |
+| Grid intensity | **458 gCO₂e/kWh** | Carbon emitted per kilowatt-hour, world average for 2025 (Ember) |
 
-At those values a page costs roughly **0.096 grams of CO₂e per megabyte**. Adding the embodied (manufacturing) share brings it to 0.148 g/MB, which is the figure Website Carbon publishes.
+At those values a page costs roughly **0.089 grams of CO₂e per megabyte**. Adding the embodied (manufacturing) share, always at the world-average grid, brings it to 0.137 g/MB. Website Carbon publishes 0.148 g/MB because it still uses 494 gCO₂e/kWh, Ember's 2022 figure (section 4).
 
-The model is the [Sustainable Web Design Model version 4](https://sustainablewebdesign.org/estimating-digital-emissions/), used by the Website Carbon Calculator and maintained by Wholegrain Digital, Mightybytes, Footsprint, EcoPing and the Green Web Foundation. This project applies it with one deliberate change — embodied emissions are optional and off by default — explained in section 5.
+The model is the [Sustainable Web Design Model version 4](https://sustainablewebdesign.org/estimating-digital-emissions/), used by the Website Carbon Calculator and maintained by Wholegrain Digital, Mightybytes, Footsprint, EcoPing and the Green Web Foundation. This project applies it with two deliberate differences — embodied emissions are optional and off by default (section 5), and the grid default is Ember's latest year rather than the model's 2022 figure (section 4).
 
 ---
 
@@ -115,13 +115,13 @@ Also one multiplication:
 CO₂e (grams) = kilowatt-hours × grid intensity
 ```
 
-Grid intensity defaults to **494 gCO₂e/kWh**, the global average from the "World" series of [Ember's Data Explorer](https://ember-climate.org/data/data-explorer/), published under CC BY-SA 4.0.
+Grid intensity defaults to **458 gCO₂e/kWh**, the 2025 world average in Ember's [Global Electricity Review 2026](https://ember-energy.org/latest-insights/global-electricity-review-2026/electricity-demand-and-supply-trends/) (CO₂-equivalent). The Sustainable Web Design Model's own page still uses 494 gCO₂e/kWh, Ember's 2022 figure; Ember reported 473 for 2024. Tools that keep 494 read about 8% higher than this one for the same bytes. The IEA's 2025 figure, 435 gCO₂/kWh, is lower because it counts CO₂ alone.
 
-The panel's grid field replaces it with a regional or national figure. Some reference values:
+The panel's grid field replaces it with a regional or national figure for **operational** energy. Embodied energy stays at the world average whatever the field says: hardware is manufactured elsewhere, and the model recommends the global figure for it. Some reference values:
 
 | Region | Approximate intensity |
 |---|---|
-| World average | 494 gCO₂e/kWh |
+| World average, 2025 | 458 gCO₂e/kWh |
 | United States | ~370 gCO₂e/kWh |
 | France | far lower, given nuclear generation |
 
@@ -154,14 +154,16 @@ Note where the weight sits: **0.081 of 0.106 is the visitor's own device**, not 
 
 ### Why Carbon Readout defaults to operational only
 
-| Mode | Intensity | Per MB at 494 | Per MB at 370 |
+| Mode | Intensity | Per MB at 458 | Per MB at 370 |
 |---|---|---|---|
-| Operational (default) | 0.194 kWh/GB | 0.096 g | 0.072 g |
-| With embodied | 0.300 kWh/GB | 0.148 g | 0.111 g |
+| Operational (default) | 0.194 kWh/GB | 0.089 g | 0.072 g |
+| With embodied | 0.194 + 0.106 kWh/GB | 0.137 g | 0.120 g |
+
+With embodied energy on, the 0.106 kWh/GB is always multiplied by the 458 world average; only the operational 0.194 follows the grid field, which is why the 370 column is not simply 370/458 of the first.
 
 Running energy is caused by loading the page. Manufacturing energy is caused by the device existing, and would have been spent whether the page loaded or not. Attributing a slice of a laptop's factory emissions to a page you happened to open is a defensible allocation convention for corporate reporting; it is a strange claim about a single visit.
 
-Both figures are legitimate. The switch exists because the choice should be visible rather than hidden inside a constant, and because the larger figure is what published sources report — so anyone comparing against Website Carbon needs the ability to reproduce their number exactly.
+Both figures are legitimate. The switch exists because the choice should be visible rather than hidden inside a constant, and because the larger figure is what published sources report — so anyone comparing against Website Carbon can switch embodied energy on and see 0.137 g/MB against their 0.148; the remaining gap is the grid year (458 here, 494 there).
 
 ---
 
@@ -172,19 +174,20 @@ A page that downloads **2.4 MB**, operational only, world-average grid:
 ```
 2.4 MB   →  0.0024 GB
 0.0024 × 0.194   =  0.0004656 kWh  (≈ 0.47 Wh)
-0.0004656 × 494  =  0.230 g CO₂e
+0.0004656 × 458  =  0.213 g CO₂e
 ```
 
-Per megabyte: `0.230 ÷ 2.4 = 0.096 g/MB`.
+Per megabyte: `0.213 ÷ 2.4 = 0.089 g/MB`.
 
 The same page with embodied energy included:
 
 ```
-0.0024 × 0.300   =  0.00072 kWh
-0.00072 × 494    =  0.356 g CO₂e   (0.148 g/MB)
+0.0024 × 0.106   =  0.0002544 kWh embodied
+0.0002544 × 458  =  0.117 g CO₂e
+0.213 + 0.117    =  0.330 g CO₂e   (0.137 g/MB)
 ```
 
-For scale: a thousand views of the first page total about 230 grams, which is a real quantity but small beside the carbon embodied in the laptop displaying it.
+For scale: a thousand views of the first page total about 213 grams, which is a real quantity but small beside the carbon embodied in the laptop displaying it.
 
 ---
 
@@ -194,9 +197,9 @@ Read this before quoting a figure publicly.
 
 **CPU and GPU work.** There is no term for it. A page that runs heavy JavaScript costs more in reality than its bytes imply, and this model cannot see that. GreenFrame, which instruments a real browser, will report higher for exactly this reason.
 
-**Green hosting.** The full model adjusts data-centre emissions by a green hosting factor between 0 and 1, verifiable through the Green Web Foundation's checking tool. Carbon Readout does not query it, so a verified-renewable host is charged the grid average. This makes the figure conservative for such sites.
+**Green hosting.** The full model multiplies data-centre *operational* emissions by (1 − green hosting factor), with the factor 1 for a host verified by the Green Web Foundation; embodied emissions are not adjusted. That term is at most 0.055 of the 0.194 kWh/GB, so a verified host would read up to about 28% lower. Carbon Readout does not check hosts, because doing so would send every site you visit to an outside service, so such sites are charged the grid average and their figure is conservative.
 
-**New versus returning visitors.** The model blends two cases: a first visit transferring everything, and a return visit transferring only what is not cached. This implementation treats every view as a new visitor with an empty cache, which puts its figure at the **upper bound** of what the model would produce rather than an average across a real audience.
+**New versus returning visitors.** To estimate a page view without measuring it, the model blends a first visit with a return visit through a new-visitor ratio, a return-visitor ratio and a data-cache ratio, for which it gives no defaults. Carbon Readout needs none of them: it measures what actually crossed the network on each visit, so a cache-served return visit is counted as the small transfer it really was.
 
 **Time-of-day grid variation.** One annual average, as noted in section 4.
 

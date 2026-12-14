@@ -20,9 +20,15 @@
   var KWH_OPS = 0.194;
   /* Embodied (manufacturing): 0.012 + 0.013 + 0.081, only when the switch is on */
   var KWH_EMB = 0.106;
-  /* Ember's world-average grid intensity, gCO2e/kWh */
-  var DEFAULT_GRID = 494;
+  /* Ember's world-average grid intensity for 2025, gCO2e/kWh (Global Electricity
+     Review 2026). The model's own page still uses 494, Ember's 2022 figure. */
+  var DEFAULT_GRID = 458;
+  var GRID_SOURCE = "Ember world average, 2025";
+  /* Embodied emissions happen where equipment is made, so the model keeps them
+     at the global average even when the user sets a local grid. */
+  var GLOBAL_GRID = DEFAULT_GRID;
   var MAX_GRID = 1200;
+  var METHOD = "Sustainable Web Design Model v4";
 
   /* Below this, an "average" describes one page wearing an average's label. */
   var MIN_MEASURED_PAGES = 3;
@@ -34,10 +40,27 @@
     return KWH_OPS + (embodied ? KWH_EMB : 0);
   }
 
-  function co2(bytes, grid, embodied) {
+  function gridOf(grid) {
     var g = Number(grid);
-    if (!isFinite(g) || g <= 0) g = DEFAULT_GRID;
-    return ((bytes || 0) / 1e9) * kwhPerGb(Boolean(embodied)) * g;
+    return isFinite(g) && g > 0 ? g : DEFAULT_GRID;
+  }
+
+  /* Operational energy at the user's grid; embodied, when on, at the global
+     grid. Applying a local grid to embodied energy understated it several times
+     over for clean-grid countries. */
+  function co2(bytes, grid, embodied) {
+    var gb = (bytes || 0) / 1e9;
+    var g = gb * KWH_OPS * gridOf(grid);
+    if (embodied) g += gb * KWH_EMB * GLOBAL_GRID;
+    return g;
+  }
+
+  /* The arithmetic as one line, for every screen that shows its working. */
+  function formula(grid, embodied) {
+    var ops = KWH_OPS + " kWh/GB × " + gridOf(grid) + " gCO₂e/kWh";
+    return embodied
+      ? "GB × (" + ops + " + " + KWH_EMB + " kWh/GB embodied × " + GLOBAL_GRID + " global)"
+      : "GB × " + ops;
   }
 
   /* --- display, decimal units so bytes and CO2 reconcile on screen ------- */
@@ -91,6 +114,104 @@
     var d = new Date(ms);
     function pad(n) { return (n < 10 ? "0" : "") + n; }
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+
+  /* Sites-only history keys every page of a site to its origin. */
+  function siteKeyOf(url) {
+    var u = httpUrl(url);
+    return u ? u.origin + "/" : "";
+  }
+
+  /* --- ledger records: merge and retention -------------------------------- */
+
+  function addTypes(into, from) {
+    for (var t in from || {}) {
+      if (Object.prototype.hasOwnProperty.call(from, t)) into[t] = (into[t] || 0) + from[t];
+    }
+    return into;
+  }
+
+  function earliest(x, y) {
+    var m = Math.min(x || Infinity, y || Infinity);
+    return isFinite(m) ? m : 0;
+  }
+
+  /* Two records of the same site, combined: sums for totals and days, the
+     latest record's last load, the widest first/last seen. */
+  function mergeRecords(a, b, url) {
+    var newer = (a.lastSeen || 0) >= (b.lastSeen || 0) ? a : b;
+    var days = {};
+    [a.days || {}, b.days || {}].forEach(function (src) {
+      for (var d in src) {
+        if (!Object.prototype.hasOwnProperty.call(src, d)) continue;
+        var cur = days[d] || { bytes: 0, visits: 0, types: {} };
+        days[d] = {
+          bytes: cur.bytes + (src[d].bytes || 0),
+          visits: cur.visits + (src[d].visits || 0),
+          types: addTypes(addTypes({}, cur.types), src[d].types)
+        };
+      }
+    });
+    return {
+      url: url,
+      host: newer.host || a.host || b.host,
+      bytes: newer.bytes || 0,
+      types: newer.types || {},
+      bytesTotal: cumulativeBytes(a) + cumulativeBytes(b),
+      measuredLoads: (a.measuredLoads || 0) + (b.measuredLoads || 0),
+      typesTotal: addTypes(addTypes({}, a.typesTotal || a.types), b.typesTotal || b.types),
+      visits: (a.visits || 0) + (b.visits || 0),
+      days: days,
+      firstSeen: earliest(a.firstSeen, b.firstSeen),
+      lastSeen: Math.max(a.lastSeen || 0, b.lastSeen || 0),
+      unmeasured: Boolean(a.unmeasured && b.unmeasured)
+    };
+  }
+
+  /* A ledger keyed by page, re-keyed by site. */
+  function toSites(pages) {
+    var out = {};
+    for (var k in pages) {
+      if (!Object.prototype.hasOwnProperty.call(pages, k)) continue;
+      var key = siteKeyOf(k);
+      if (!key) continue;
+      out[key] = out[key] ? mergeRecords(out[key], pages[k], key) : mergeRecords(pages[k], {}, key);
+    }
+    return out;
+  }
+
+  /* A record with everything before cutoffMs removed, or null when nothing is
+     left. With per-day totals the running sums are rebuilt from the days kept;
+     an older record without them is kept or dropped whole by lastSeen. */
+  function retain(rec, cutoffMs) {
+    if (!cutoffMs) return rec;
+    if ((rec.lastSeen || 0) < cutoffMs) return null;
+    if (!rec.days) return rec;
+
+    var cutoffDay = dayKey(cutoffMs);
+    var days = {};
+    var bytes = 0, visits = 0, types = {}, removed = false;
+    for (var d in rec.days) {
+      if (!Object.prototype.hasOwnProperty.call(rec.days, d)) continue;
+      if (d < cutoffDay) { removed = true; continue; }
+      days[d] = rec.days[d];
+      bytes += rec.days[d].bytes || 0;
+      visits += rec.days[d].visits || 0;
+      addTypes(types, rec.days[d].types);
+    }
+    if (!removed) return rec;
+    if (!visits) return null;
+
+    var out = {};
+    for (var k in rec) out[k] = rec[k];
+    out.days = days;
+    out.bytesTotal = bytes;
+    out.visits = visits;
+    out.typesTotal = types;
+    out.measuredLoads = Math.min(rec.measuredLoads || 0, visits);
+    out.firstSeen = Math.max(rec.firstSeen || 0, cutoffMs);
+    out.unmeasured = bytes === 0;
+    return out;
   }
 
   /* --- one URL's byte record ---------------------------------------------
@@ -194,16 +315,24 @@
     KWH_OPS: KWH_OPS,
     KWH_EMB: KWH_EMB,
     DEFAULT_GRID: DEFAULT_GRID,
+    GLOBAL_GRID: GLOBAL_GRID,
+    GRID_SOURCE: GRID_SOURCE,
+    METHOD: METHOD,
     MAX_GRID: MAX_GRID,
     MIN_MEASURED_PAGES: MIN_MEASURED_PAGES,
     RECOUNT_AFTER_MS: RECOUNT_AFTER_MS,
     kwhPerGb: kwhPerGb,
     co2: co2,
+    formula: formula,
     formatCO2: formatCO2,
     formatBytes: formatBytes,
     hostOf: hostOf,
     pathOf: pathOf,
     urlKeyOf: urlKeyOf,
+    siteKeyOf: siteKeyOf,
+    mergeRecords: mergeRecords,
+    toSites: toSites,
+    retain: retain,
     dayKey: dayKey,
     mergeEntry: mergeEntry,
     freshEntries: freshEntries,

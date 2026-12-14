@@ -252,7 +252,7 @@ function paint(snap) {
   $("m-method").textContent =
     avgReady && m.averageBytes
       ? `${formatBytes(m.averageBytes)} per measured visit × ` +
-        `${kwhPerGb().toFixed(3)} kWh/GB × ${grid} gCO₂e/kWh. ` +
+        `${M.formula(grid, embodied)}. ` +
         (embodied ? "Operational + embodied energy" : "Operational energy only") +
         "; CPU work and blocked third parties excluded."
       : `Average appears at ${M.MIN_MEASURED_PAGES} measured pages — ` +
@@ -322,7 +322,9 @@ async function loadSettings() {
   const local = await chrome.storage.local.get({
     grid: M.DEFAULT_GRID,
     readout: true,
-    embodied: false
+    embodied: false,
+    history: "unset",
+    retentionDays: 90
   });
 
   grid = Number(local.grid) || M.DEFAULT_GRID;
@@ -331,6 +333,15 @@ async function loadSettings() {
   $("grid").value = grid;
   $("readout").checked = local.readout !== false;
   $("embodied").checked = embodied;
+  showHistory(local.history);
+  $("retention").value = String(local.retentionDays);
+}
+
+/* "unset" means the user has never been asked: show the notice, record
+   nothing until they choose. */
+function showHistory(history) {
+  $("history-notice").hidden = history !== "unset";
+  $("history").value = history === "unset" ? "off" : history;
 }
 
 function save(patch) {
@@ -354,6 +365,38 @@ $("readout").addEventListener("change", (e) => {
   save({ readout: e.target.checked });
 });
 
+$("history-on").addEventListener("click", () => save({ history: "pages" }));
+$("history-off").addEventListener("click", () => save({ history: "off" }));
+
+$("history").addEventListener("change", (e) => {
+  if (
+    e.target.value === "sites" &&
+    !window.confirm(
+      "Keep sites only?\n\nPages already recorded are folded into their " +
+        "sites, and their full addresses are deleted. This cannot be undone."
+    )
+  ) {
+    loadSettings();
+    return;
+  }
+  save({ history: e.target.value });
+});
+
+$("retention").addEventListener("change", (e) => {
+  const days = Number(e.target.value);
+  if (
+    days &&
+    !window.confirm(
+      `Delete recorded history older than ${days} days?\n\n` +
+        "Older history is deleted now and from then on."
+    )
+  ) {
+    loadSettings();
+    return;
+  }
+  save({ retentionDays: days });
+});
+
 /* A change made elsewhere (the assessment's grid box) reaches this panel too. */
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
@@ -366,6 +409,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
     $("embodied").checked = embodied;
   }
   if (changes.readout) $("readout").checked = changes.readout.newValue !== false;
+  if (changes.history) showHistory(changes.history.newValue);
+  if (changes.retentionDays) $("retention").value = String(changes.retentionDays.newValue);
   if (changes.grid || changes.embodied) render();
 });
 
