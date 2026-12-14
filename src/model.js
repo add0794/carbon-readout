@@ -282,6 +282,142 @@
     return out;
   }
 
+  /* --- for client meetings: a grade and everyday equivalents -------------
+
+     Grades are the Sustainable Web Design digital carbon ratings
+     (sustainablewebdesign.org/digital-carbon-ratings). Each band is a
+     percentile of page transfer size in the HTTP Archive's June 2023 crawl;
+     the published grams are those sizes at the model's reference settings
+     (494 gCO2e/kWh, operational + embodied, all first visits), rounded.
+     Grading on transfer size is the same ranking without depending on grid
+     settings or rounding:
+     a grid changes a page's grams, not how it compares with the web. A
+     verified green host is graded on its lower grams, as the ratings do.
+     ---------------------------------------------------------------------- */
+
+  /* maxKB: the published transfer-size threshold (decimal kilobytes). */
+  var RATINGS = [
+    { grade: "A+", maxKB: 272.51, lighterThan: 95 },
+    { grade: "A", maxKB: 531.15, lighterThan: 90 },
+    { grade: "B", maxKB: 975.85, lighterThan: 80 },
+    { grade: "C", maxKB: 1410.39, lighterThan: 70 },
+    { grade: "D", maxKB: 1875.01, lighterThan: 60 },
+    { grade: "E", maxKB: 2419.56, lighterThan: 50 },
+    { grade: "F", maxKB: Infinity, lighterThan: 0 }
+  ];
+
+  /* A green host's page is graded as the lighter page with the same grams
+     at the reference settings: operational data-centre energy removed. */
+  function gradeOf(bytes, green) {
+    if (!(bytes > 0)) return null;
+    var kb = (bytes / 1000) * (green ? (opsKwh(true) + KWH_EMB) / (KWH_OPS + KWH_EMB) : 1);
+    for (var i = 0; i < RATINGS.length; i++) {
+      if (kb <= RATINGS[i].maxKB) return RATINGS[i];
+    }
+    return RATINGS[RATINGS.length - 1];
+  }
+
+  /* US EPA Greenhouse Gas Equivalencies (epa.gov/energy/greenhouse-gas-
+     equivalencies-calculator-calculations-and-references, updated August
+     2026). US averages; they are for scale, not precision. */
+  var EQUIV = {
+    source: "US EPA Greenhouse Gas Equivalencies (2026), US averages",
+    gramsPerKmDriven: 393 / 1.609344,     // 3.93 × 10⁻⁴ t CO2e per mile, gasoline car
+    gramsPerPhoneCharge: 12.4,            // 1.24 × 10⁻⁵ t CO2 per smartphone charge
+    gramsPerTreeYear: 60000               // 0.060 t CO2 per urban tree per year
+  };
+
+  function equivalents(grams) {
+    var g = grams || 0;
+    return {
+      metresDriven: (g / EQUIV.gramsPerKmDriven) * 1000,
+      kmDriven: g / EQUIV.gramsPerKmDriven,
+      phoneCharges: g / EQUIV.gramsPerPhoneCharge,
+      treeYears: g / EQUIV.gramsPerTreeYear
+    };
+  }
+
+  /* A distance people can picture: metres up to a kilometre, then km. */
+  function formatDistance(metres) {
+    if (metres < 1) return Math.round(metres * 100) + " cm";
+    if (metres < 1000) return (metres < 10 ? metres.toFixed(1) : Math.round(metres)) + " m";
+    var km = metres / 1000;
+    return (km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString("en-US")) + " km";
+  }
+
+  /* --- what makes a site heavy, in plain words ------------------------------
+     From summariseAudit() and the audit's pages: at most `limit` causes,
+     largest first, each { title, detail, share }. share is of all bytes. */
+
+  /* [name, verb]: "Images are", "JavaScript is". */
+  var TYPE_WORDS = {
+    image: ["Images", "are"], script: ["JavaScript", "is"], css: ["Stylesheets", "are"],
+    font: ["Fonts", "are"], media: ["Video and audio", "are"], doc: ["The pages themselves", "are"],
+    xhr: ["Data requests", "are"]
+  };
+
+  function fileLabel(url) {
+    try {
+      var u = new URL(url);
+      var last = u.pathname.split("/").filter(Boolean).pop();
+      var name = last ? decodeURIComponent(last) : u.hostname;
+      /* Hashed bundle names say nothing aloud: name the host instead. */
+      return name.length > 40 ? "a file from " + u.hostname : name;
+    } catch (e) {
+      return url;
+    }
+  }
+
+  function causes(summary, pages, limit) {
+    var out = [];
+    var types = {};
+    var total = 0;
+    (pages || []).forEach(function (p) {
+      for (var t in p.typesTotal || {}) {
+        types[t] = (types[t] || 0) + p.typesTotal[t];
+        total += p.typesTotal[t];
+      }
+    });
+    if (!total) return out;
+
+    Object.keys(types).forEach(function (t) {
+      var share = types[t] / total;
+      if (share < 0.2 || !TYPE_WORDS[t]) return;
+      var heaviest = (summary.heaviestFiles || []).filter(function (f) { return f.type === t; })[0];
+      out.push({
+        title: TYPE_WORDS[t][0] + " " + TYPE_WORDS[t][1] + " " + Math.round(share * 100) + "% of every visit",
+        detail: heaviest
+          ? "The largest is " + fileLabel(heaviest.url) + " at " + formatBytes(heaviest.bytes) +
+            (heaviest.pages > 1 ? ", on " + heaviest.pages + " pages" : "") + "."
+          : "",
+        share: share
+      });
+    });
+
+    if (summary.otherDomainShare >= 0.2) {
+      var names = (summary.otherDomains || []).slice(0, 3).map(function (d) { return d.host; });
+      out.push({
+        title: Math.round(summary.otherDomainShare * 100) + "% comes from other services",
+        detail: names.length ? "Mostly " + names.join(", ") + ": analytics, embeds and the like." : "",
+        share: summary.otherDomainShare
+      });
+    }
+
+    if (summary.coldAverage > 0) {
+      var saved = 1 - summary.warmAverage / summary.coldAverage;
+      if (saved < 0.5) {
+        out.push({
+          title: "Returning visitors download " + Math.round((1 - saved) * 100) + "% of the page again",
+          detail: "Longer cache lifetimes would let browsers keep files between visits.",
+          share: 1 - saved
+        });
+      }
+    }
+
+    out.sort(function (a, b) { return b.share - a.share; });
+    return out.slice(0, limit || 3);
+  }
+
   /* --- for site owners: audience grid, budgets, annual estimate ----------- */
 
   /* mix: [{ g, share }] — shares need not add up to 100. */
@@ -412,6 +548,7 @@
     var list = pages || [];
     var bytes = 0, visits = 0, measuredVisits = 0, own = 0, other = 0, maxFonts = 0;
     var cold = 0, warm = 0, measuredPairs = 0;
+    var full = 0, fullPages = 0;
     var domains = {};
     var loads = [];
     list.forEach(function (p) {
@@ -421,6 +558,9 @@
         measuredVisits += p.visits || 1;
       }
       if (p.cold > 0) { cold += p.cold; warm += p.warm || 0; measuredPairs += 1; }
+      /* A page's full weight: its measured first visit, else its last load. */
+      var f = p.cold > 0 ? p.cold : (p.lastLoad && p.lastLoad.total) || 0;
+      if (f > 0) { full += f; fullPages += 1; }
       own += p.sameSiteTotal || 0;
       other += p.otherDomainTotal || 0;
       var l = p.lastLoad;
@@ -453,7 +593,8 @@
       maxFonts: maxFonts,
       measuredPairs: measuredPairs,
       coldAverage: measuredPairs ? Math.round(cold / measuredPairs) : 0,
-      warmAverage: measuredPairs ? Math.round(warm / measuredPairs) : 0
+      warmAverage: measuredPairs ? Math.round(warm / measuredPairs) : 0,
+      fullLoadAverage: fullPages ? Math.round(full / fullPages) : 0
     };
   }
 
@@ -577,6 +718,12 @@
     FIXED_HEADER_BYTES: FIXED_HEADER_BYTES,
     analysePage: analysePage,
     summariseAudit: summariseAudit,
+    RATINGS: RATINGS,
+    gradeOf: gradeOf,
+    EQUIV: EQUIV,
+    equivalents: equivalents,
+    formatDistance: formatDistance,
+    causes: causes,
     compareAudits: compareAudits,
     weightedGrid: weightedGrid,
     budgetStatus: budgetStatus,

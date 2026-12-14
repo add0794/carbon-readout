@@ -8,7 +8,7 @@ Carbon Readout is a browser extension that estimates the carbon footprint of the
 
 - Everything stays in your browser. Carbon Readout sends nothing to the developer, and makes one kind of network request of its own, only when you ask: **Check green hosting** in an audit report sends that one site's hostname to the Green Web Foundation.
 - It does not sell, share or transfer data, and it shows no ads.
-- The page history behind the assessment is **off until you turn it on**, and you choose how much it keeps and for how long.
+- The browsing history behind the assessment is **off unless you turn it on** in Settings, and you choose how much it keeps and for how long.
 
 ## What the extension reads
 
@@ -43,9 +43,9 @@ This history is stored in the browser's local extension storage, on your device 
 
 In the side panel (⌘⇧E or Ctrl+Shift+E):
 
-- **Page history:** Off, Full addresses, or Sites only.
+- **Browsing history:** Off (the default), Full addresses, or Sites only.
 - **Delete history after:** 30 days, 90 days, 1 year, or never.
-- **Clear page history:** deletes the page history immediately.
+- **Clear history:** deletes the browsing history immediately.
 - **Start audit / Stop audit:** records one site's pages; **Delete audit** in the report removes an audit.
 - **Reset this window's session:** clears the session totals.
 

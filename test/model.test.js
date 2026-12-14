@@ -22,6 +22,7 @@ const {
   sameSite, analysePage, summariseAudit,
   weightedGrid, budgetStatus, annualEstimate, compareAudits, headerBytes
 } = ctx.CR_MODEL;
+const M = ctx.CR_MODEL;
 
 /* --- 1. the arithmetic a tester checked by hand -------------------------
    Wikipedia's "Carbon footprint" page, 802 KB at the world grid, printed 77 mg
@@ -359,4 +360,43 @@ test("Chrome's fixed 300-byte header estimate is recognised", () => {
   ], 0);
   assert.equal(a.fixedHeader, true);
   assert.equal(b.fixedHeader, false);
+});
+
+test("grades follow the Sustainable Web Design transfer-size bands", () => {
+  const g = (kb, green) => M.gradeOf(kb * 1000, green).grade;
+  assert.equal(g(272.51), "A+");
+  assert.equal(g(272.52), "A");
+  assert.equal(g(975.85), "B");
+  assert.equal(g(1400), "C");
+  assert.equal(g(2419.56), "E");
+  assert.equal(g(2419.57), "F");
+  assert.equal(M.gradeOf(0), null);
+  /* A green host is graded on its lower grams: 2.5 MB counts as about 2.04 MB. */
+  assert.equal(g(2500), "F");
+  assert.equal(g(2500, true), "E");
+});
+
+test("equivalents use the EPA factors", () => {
+  const e = M.equivalents(393);
+  assert.ok(Math.abs(e.kmDriven - 1.609344) < 1e-9);
+  assert.ok(Math.abs(M.equivalents(12.4).phoneCharges - 1) < 1e-9);
+  assert.ok(Math.abs(M.equivalents(60000).treeYears - 1) < 1e-9);
+  assert.equal(M.formatDistance(0.72), "72 cm");
+  assert.equal(M.formatDistance(51), "51 m");
+  assert.equal(M.formatDistance(346000), "346 km");
+});
+
+test("causes name the heavy types in plain words, largest first", () => {
+  const pages = [{ typesTotal: { image: 300, script: 600, css: 100 } }];
+  const summary = {
+    heaviestFiles: [{ url: "https://a.test/js/" + "x".repeat(60) + ".js", bytes: 400, type: "script", pages: 2 }],
+    otherDomainShare: 0.25, otherDomains: [{ host: "cdn.test" }],
+    coldAverage: 1000, warmAverage: 900
+  };
+  const c = M.causes(summary, pages, 3);
+  assert.equal(c[0].title, "Returning visitors download 90% of the page again");
+  assert.equal(c[1].title, "JavaScript is 60% of every visit");
+  assert.match(c[1].detail, /a file from a\.test/);
+  assert.equal(c[2].title, "Images are 30% of every visit");
+  assert.equal(M.causes(summary, [], 3).length, 0);
 });

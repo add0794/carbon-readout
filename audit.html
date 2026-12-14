@@ -29,6 +29,7 @@
   }
   select { background: var(--card2); color: var(--ink); max-width: 420px; }
   button:hover { color: var(--ink); border-color: var(--accent); }
+  button.primary { color: var(--accent); border-color: #2f5a44; }
   button.danger:hover { color: var(--bad); border-color: var(--bad); }
   button:disabled { opacity: 0.45; cursor: default; }
   .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
@@ -89,6 +90,7 @@
   <div class="bar">
     <select id="pick" aria-label="Choose an audit"></select>
     <select id="compare" aria-label="Compare with another audit"></select>
+    <button class="primary" id="present" title="Open the meeting view of this audit: grade, a year of visits in everyday terms, what makes it heavy, and the change since the last audit">Present</button>
     <button id="print">Print or save as PDF</button>
     <button id="export-csv">Download CSV</button>
     <button id="export-json">Download JSON</button>

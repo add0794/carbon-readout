@@ -76,7 +76,7 @@ async function loadList() {
   const none = !audits.length;
   $("none").hidden = !none;
   $("report").hidden = none;
-  for (const id of ["pick", "compare", "print", "export-csv", "export-json", "delete"]) $(id).disabled = none;
+  for (const id of ["pick", "compare", "present", "print", "export-csv", "export-json", "delete"]) $(id).disabled = none;
   if (none) {
     $("meta").textContent = "No audits recorded.";
     return;
@@ -550,6 +550,9 @@ $("export-json").addEventListener("click", () => {
 
 $("pick").addEventListener("change", (e) => loadAudit(e.target.value));
 $("print").addEventListener("click", () => window.print());
+$("present").addEventListener("click", () => {
+  if (current) chrome.tabs.create({ url: chrome.runtime.getURL(`present.html#${current.meta.id}`) });
+});
 
 $("delete").addEventListener("click", async () => {
   const m = current?.meta;

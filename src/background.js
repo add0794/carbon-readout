@@ -181,9 +181,10 @@ const SETTING_DEFAULTS = {
   grid: CR_MODEL.DEFAULT_GRID,
   readout: true,
   embodied: false,
-  /* Page history is recorded only after the user turns it on in the panel:
-     "unset" (never asked), "off", "pages" or "sites" (origin only). */
-  history: "unset",
+  /* Browsing history, for the assessment of your own browsing: off unless
+     turned on in Settings. "off", "pages" or "sites" (origin only); "unset",
+     from earlier versions that asked first, also means off. */
+  history: "off",
   /* Older history is deleted; 0 keeps everything until cleared. */
   retentionDays: 90
 };
@@ -193,7 +194,7 @@ async function settings() {
 }
 
 /* The two settings recordPage needs, kept in memory. */
-let prefs = { history: "unset", retentionDays: 90 };
+let prefs = { history: "off", retentionDays: 90 };
 const prefsReady = settings()
   .then((s) => { prefs = { history: s.history, retentionDays: s.retentionDays }; })
   .catch(() => {});
@@ -1045,6 +1046,7 @@ function trimBreakdown(a) {
     otherDomainBytes: a.otherDomainBytes,
     otherDomains: a.otherDomains.slice(0, 3),
     files: a.files,
+    types: a.types,
     top: a.top.slice(0, 5),
     heavyImages: a.heavyImages.length,
     legacyImages: a.legacyImages.length,
@@ -1110,7 +1112,7 @@ async function snapshotFor(tabId) {
     measuring: Boolean(st.measuring && st.measuring !== "done"),
     lastMeasure: st.lastMeasure && st.lastMeasure.url === urlKeyOf(st.url || "") ? st.lastMeasure : null,
     breakdown: st.live && hostOf(st.url || "")
-      ? trimBreakdown(CR_MODEL.analysePage(st.live, st.host))
+      ? { ...trimBreakdown(CR_MODEL.analysePage(st.live, st.host)), green: siteFor(st.host)?.green?.green === true }
       : null
   };
 }

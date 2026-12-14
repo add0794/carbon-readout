@@ -88,7 +88,7 @@ async function activeTabId() {
 }
 
 const TOP_SITES = 5;
-let historyMode = "unset";
+let historyMode = "off";
 let showAll = false;
 $("show-all").addEventListener("click", () => { showAll = !showAll; render(); });
 
@@ -151,12 +151,25 @@ function paint(snap) {
   const siteVisits = snap.siteVisits || 0;
   const openTabs = snap.openTabs ?? snap.liveTabs ?? 0;
 
-  /* the two headline figures */
+  /* This page: grade, CO₂e, and something to picture. */
+  const green = snap.breakdown?.green === true;
+  const r = pageBytes ? M.gradeOf(pageBytes, green) : null;
+  const chip = $("grade");
+  chip.textContent = r ? r.grade : "–";
+  chip.className = "chip-grade" + (r ? " g-" + r.grade.toLowerCase().replace("+", "plus") : "");
+  chip.title = r
+    ? (r.lighterThan ? `Lighter than ${r.lighterThan}% of web pages` : "Heavier than half of web pages") +
+      " (Sustainable Web Design rating, by page weight)"
+    : "No grade until the page has loaded";
   setBig("page-co2", pageG);
-  $("page-sub").textContent = snap.host ? `${formatBytes(pageBytes)} · ${formatWh(pageBytes)}` : "—";
-  setBig("session-co2", sessionG);
-  $("session-sub").textContent = `${formatBytes(sessionBytes)} · since ${formatSince(snap.sessionSince)}`;
-  $("session-sub").title = `${formatWh(sessionBytes)} · ${plural(openTabs, "open tab")}` +
+  $("page-sub").textContent = snap.host ? `${formatBytes(pageBytes)} · ${formatWh(pageBytes)}` : "Not a web page";
+  $("page-equiv").textContent = pageBytes
+    ? `≈ driving ${M.formatDistance(M.equivalents(pageG).metresDriven)}`
+    : "";
+  $("present").disabled = !snap.host;
+
+  $("session-line").textContent = `${formatCO2(sessionG)} · ${formatBytes(sessionBytes)}`;
+  $("session-line").title = `Since ${formatSince(snap.sessionSince)} · ${plural(openTabs, "open tab")}` +
     (snap.fromCache ? ` · ${plural(snap.fromCache, "cache hit")} ignored` : "");
 
   /* Only when it says more than the page figure: after a second visit. */
@@ -247,8 +260,9 @@ function paint(snap) {
   const avgReady = Boolean(m.averageReady);
 
   /* One line; the arithmetic is in the tooltip and in the assessment. */
+  $("assess-row").hidden = !m.pages && historyMode !== "pages" && historyMode !== "sites";
   $("m-summary").textContent = !m.pages
-    ? (historyMode === "pages" || historyMode === "sites" ? "No pages recorded yet" : "Page history is off")
+    ? "No pages recorded yet"
     : `${plural(m.pages, "page")}` +
       (avgReady && m.averageBytes
         ? ` · ${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))} a visit`
@@ -276,6 +290,7 @@ function paintBreakdown(b, budgetBytes) {
   const list = $("files");
   list.textContent = "";
   $("breakdown").hidden = !b || !b.total;
+  $("breakdown-empty").hidden = Boolean(b && b.total);
   if (!b || !b.total) return;
 
   const pct = (n) => Math.round((n / b.total) * 100);
@@ -377,6 +392,11 @@ $("audit-stop").addEventListener("click", async () => {
 
 $("audit-open").addEventListener("click", () => openAuditReport());
 
+$("present").addEventListener("click", async () => {
+  const tabId = await activeTabId();
+  if (tabId != null) chrome.tabs.create({ url: chrome.runtime.getURL(`present.html?tab=${tabId}`) });
+});
+
 function openAuditReport(id) {
   chrome.tabs.create({
     url: chrome.runtime.getURL("audit.html") + (id ? `#${id}` : "")
@@ -445,7 +465,7 @@ async function loadSettings() {
     grid: M.DEFAULT_GRID,
     readout: true,
     embodied: false,
-    history: "unset",
+    history: "off",
     retentionDays: 90
   });
 
@@ -459,11 +479,11 @@ async function loadSettings() {
   $("retention").value = String(local.retentionDays);
 }
 
-/* "unset" means the user has never been asked: show the notice, record
-   nothing until they choose. */
+/* Browsing history is off unless turned on here; "unset", from earlier
+   versions, is off too. */
 function showHistory(history) {
   historyMode = history;
-  $("history-notice").hidden = history !== "unset";
+  $("retention-row").hidden = history !== "pages" && history !== "sites";
   $("history").value = history === "unset" ? "off" : history;
 }
 
@@ -488,8 +508,6 @@ $("readout").addEventListener("change", (e) => {
   save({ readout: e.target.checked });
 });
 
-$("history-on").addEventListener("click", () => save({ history: "pages" }));
-$("history-off").addEventListener("click", () => save({ history: "off" }));
 
 $("history").addEventListener("change", (e) => {
   if (

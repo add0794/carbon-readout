@@ -20,12 +20,20 @@ Left to right: this page has used 133.3 milligrams of CO₂e and has downloaded 
 
 Press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side panel:
 
-- **This page** and **This window** side by side: CO₂e, size, and since when; hover for energy and open tabs
-- **What the page is made of** — this site against other domains, anything worth a look, and its heaviest files
-- **Measure caching**, **Start audit** and **Audits**
-- **By site** — the top five sites this window, with `×3`-style markers for repeat visits; **Show all** for the rest
-- **Assessment** — pages recorded and the average visit, with **Open**
-- **Settings**, folded away — the badge, embodied energy, grid intensity, page history and how long to keep it
+- **This page:** a grade from A+ to F against the web, its CO₂e, size and energy, and a distance driven for scale
+- **Present**, **Start audit** and **Measure caching**
+- Folded away: **What this page is made of** (this site against other domains, anything worth a look, its heaviest files), **This window** (its total and the top five sites), and **Settings** (the badge, embodied energy, grid intensity, browsing history)
+- **Audit reports**
+
+**For a client meeting, press Present.** It opens a full-screen page about one site, written for people who don't think in megabytes:
+
+- **A grade** from A+ to F, from the Sustainable Web Design digital carbon ratings: "lighter than 70% of web pages".
+- **Each visit** in CO₂e, and as a distance driven.
+- **A year of visits:** enter monthly visits from the site's analytics for a yearly total, shown as kilometres driven, smartphones charged and trees absorbing CO₂ for a year (US EPA equivalencies).
+- **What makes it heavy:** up to three causes in plain words, such as "Video and audio are 37% of every visit".
+- **Since the last audit:** with two audits of the same site, the change in weight and what it saves over a year.
+
+From the panel it shows the page you are on, live; from an audit report it shows the whole audit. Both print to PDF.
 
 **For a site you build or run, use a site audit.** In the panel, press **Start audit** on that site, browse its pages and journeys — logged-in areas and single-page apps included, which URL-based checkers cannot reach — then **Stop audit**. The report shows each page's weight and CO₂e, its ten heaviest files, how much comes from other domains (analytics, tag managers, embeds, CDNs), images over 200 KB, JPEG/PNG files that could be AVIF or WebP, and font load, with a "what to fix first" list. It prints and downloads as CSV or JSON. The panel shows the same breakdown live for whatever page you are on.
 
@@ -38,7 +46,7 @@ The report also holds the site's own settings and what follows from them:
 - **Where visitors are.** Set an audience mix of countries and regions; the report uses its weighted grid intensity.
 - **Green hosting.** **Check green hosting** asks the Green Web Foundation about that one site; a verified green host drops data-centre running emissions, as the model specifies.
 
-Press ⌘⇧A (Ctrl+Shift+A), or **Open assessment** in the panel, for the assessment: every page you have left, averaged per visit (once you turn on page history — the panel asks the first time you open it), filterable by period, with type breakdown and recommendations. It prints to PDF and downloads as CSV or JSON.
+Press ⌘⇧A (Ctrl+Shift+A), or **Assessment** under Settings in the panel, for the assessment: every page you have left, averaged per visit (once you turn on browsing history in Settings; it is off by default), filterable by period, with type breakdown and recommendations. It is for your own browsing, not client work. It prints to PDF and downloads as CSV or JSON.
 
 Nothing to click while browsing. If the badge covers a site's own header, the × shrinks it to a dot; click the dot to bring it back.
 

@@ -105,22 +105,29 @@
 
   [hidden] { display: none !important; }
   .topbar { align-items: flex-start; }
-  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .hero .big { font-size: 22px; }
+  .hero { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+  .hero .big { font-size: 24px; }
+  .chip-grade { width: 54px; height: 54px; border-radius: 12px; display: grid; place-items: center;
+    font-size: 24px; font-weight: 800; color: #fff; background: var(--line); letter-spacing: -0.03em; }
+  .g-aplus { background: #13804a; } .g-a { background: #2c9a57; } .g-b { background: #7aa83a; }
+  .g-c { background: #c8a228; } .g-d { background: #d9832a; } .g-e { background: #cf5f2c; } .g-f { background: #b93b2c; }
+  #page-equiv { margin-top: 2px; }
+  details.fold summary { cursor: pointer; list-style: none; }
+  details.fold summary::-webkit-details-marker { display: none; }
+  details.fold summary h1 { display: inline; }
+  details.fold summary::after { content: " ▸"; color: var(--muted); font-size: 13px; }
+  details.fold[open] summary::after { content: " ▾"; }
+  details.fold > :not(summary) { margin-top: 6px; }
+  #assess-row { margin-top: 12px; }
+  .footer-links { margin-top: 14px; }
   #site-line { margin: -3px 0 8px; }
   .split { margin: 4px 0 6px; }
   .split-bar { height: 5px; border-radius: 3px; background: var(--warn); overflow: hidden; margin-bottom: 3px; }
   .split-bar span { display: block; height: 100%; background: var(--accent); width: 0; }
   .note { color: var(--muted); font-size: 11px; margin: 6px 0 0; line-height: 1.45; }
-  details.more summary { color: var(--muted); font-size: 11px; cursor: pointer; margin-top: 4px; }
   .tools { margin-top: 12px; }
   .assess { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .assess h1 { margin-bottom: 2px; }
-  details.settings summary { cursor: pointer; list-style: none; }
-  details.settings summary::-webkit-details-marker { display: none; }
-  details.settings summary h1 { display: inline; }
-  details.settings summary::after { content: " ▸"; color: var(--muted); font-size: 13px; }
-  details.settings[open] summary::after { content: " ▾"; }
   button.link { border: 0; padding: 4px 0; font-size: 11px; color: var(--muted); }
   button.link:hover { color: var(--ink); }
   .files li { font-size: 10.5px; }
@@ -221,65 +228,46 @@
     <span class="sub" id="open-tabs" title="Open tabs in this window">—</span>
   </div>
 
-  <div class="banner" id="history-notice" hidden>
-    <b>Keep a page history for the assessment?</b>
-    Pages you leave are recorded in this browser only, and deleted after 90 days.
-    <div class="btns" style="margin-top:8px">
-      <button class="primary" id="history-on">Turn on</button>
-      <button id="history-off">Not now</button>
-    </div>
-  </div>
-
   <div class="card hero">
-    <div title="CO₂e of everything this page has downloaded so far">
-      <div class="label">This page</div>
+    <div class="chip-grade" id="grade" title="Sustainable Web Design rating: this page's weight against the web">–</div>
+    <div>
       <div class="big" id="page-co2">—</div>
       <div class="sub" id="page-sub">&nbsp;</div>
+      <div class="sub" id="page-equiv">&nbsp;</div>
     </div>
-    <div title="Every page in this window since the session started, open tabs included">
-      <div class="label">This window</div>
-      <div class="big" id="session-co2">—</div>
-      <div class="sub" id="session-sub">&nbsp;</div>
-    </div>
-  </div>
-  <div class="sub" id="site-line">&nbsp;</div>
-
-  <div id="breakdown" hidden>
-    <div class="split" title="Bytes from this site and from other domains (analytics, embeds, CDNs)">
-      <div class="split-bar"><span id="split-own"></span></div>
-      <div class="sub" id="split">—</div>
-    </div>
-    <p class="note" id="findings" hidden></p>
-    <details class="more">
-      <summary id="files-summary">Heaviest files</summary>
-      <ul class="list files" id="files"></ul>
-    </details>
   </div>
 
   <div class="btns tools">
-    <button id="measure" title="Reload this page without the cache, then with it, to see what caching saves. Not recorded as visits.">Measure caching</button>
-    <button class="primary" id="audit-start" title="Record one site you are responsible for, page by page, with what to fix">Start audit</button>
+    <button class="primary" id="present" title="Open a full-screen view of this page for a client: grade, a year of visits in everyday terms, and what makes it heavy">Present</button>
+    <button id="audit-start" title="Record this site page by page as you browse it, for a report and a before-and-after">Start audit</button>
     <button class="danger" id="audit-stop" hidden>Stop audit</button>
-    <button id="audit-open" title="Open your audit reports">Audits</button>
+    <button id="measure" title="Reload this page without the cache, then with it, to see what caching saves. Not recorded as visits.">Measure caching</button>
   </div>
   <p class="note" id="measure-result" hidden></p>
   <p class="note" id="audit-status" hidden></p>
 
-  <div class="section">
-    <h1>By site</h1>
+  <details class="section fold" id="breakdown-fold">
+    <summary><h1>What this page is made of</h1></summary>
+    <div id="breakdown" hidden>
+      <div class="split" title="Bytes from this site and from other domains (analytics, embeds, CDNs)">
+        <div class="split-bar"><span id="split-own"></span></div>
+        <div class="sub" id="split">—</div>
+      </div>
+      <p class="note" id="findings" hidden></p>
+      <p class="sub" id="files-summary" style="margin-top:8px">Heaviest files</p>
+      <ul class="list files" id="files"></ul>
+    </div>
+    <p class="note" id="breakdown-empty">Nothing measured on this page yet.</p>
+  </details>
+
+  <details class="section fold">
+    <summary><h1>This window</h1> <span class="sub" id="session-line"></span></summary>
+    <p class="sub" id="site-line" hidden></p>
     <ul class="list" id="top"></ul>
     <button class="link" id="show-all" hidden>Show all</button>
-  </div>
+  </details>
 
-  <div class="section assess">
-    <div>
-      <h1>Assessment</h1>
-      <div class="sub" id="m-summary">—</div>
-    </div>
-    <button class="primary" id="open-assessment">Open</button>
-  </div>
-
-  <details class="section settings">
+  <details class="section fold settings">
     <summary><h1>Settings</h1></summary>
 
     <div class="setting" title="The × on the badge only shrinks it to a dot on one site; this hides it everywhere">
@@ -297,8 +285,8 @@
       <input type="number" id="grid" min="1" max="1200" step="1" />
     </div>
 
-    <div class="setting" title="Feeds the assessment and stays in this browser. Sites only keeps example.com, not full addresses">
-      <label for="history">Page history</label>
+    <div class="setting" title="Records every page you leave, in this browser only, for an assessment of your own browsing. Off by default; client work uses audits instead.">
+      <label for="history">Browsing history</label>
       <select id="history">
         <option value="off">Off</option>
         <option value="pages">Full addresses</option>
@@ -306,7 +294,7 @@
       </select>
     </div>
 
-    <div class="setting">
+    <div class="setting" id="retention-row">
       <label for="retention">Delete history after</label>
       <select id="retention">
         <option value="30">30 days</option>
@@ -316,11 +304,20 @@
       </select>
     </div>
 
+    <div class="assess" id="assess-row">
+      <div class="sub" id="m-summary">—</div>
+      <button id="open-assessment">Assessment</button>
+    </div>
+
     <div class="btns" style="margin-top:12px">
-      <button class="danger" id="clear-pages">Clear page history</button>
+      <button class="danger" id="clear-pages">Clear history</button>
       <button class="danger" id="reset">Reset this window</button>
     </div>
   </details>
+
+  <div class="footer-links">
+    <button class="link" id="audit-open">Audit reports</button>
+  </div>
 
   <div class="version" id="versions">—</div>
 

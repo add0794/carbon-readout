@@ -2,6 +2,12 @@
 
 ## 8.17.0
 
+### For client meetings
+- **Present** opens a full-screen meeting view of a site, from the panel (the page you are on, live) or from an audit report (the whole audit). It shows a grade from A+ to F, each visit as a distance driven, a year of visits as kilometres driven, phones charged and trees absorbing CO₂, up to three causes in plain words, and the change since the previous audit of the same site.
+- Grades are the Sustainable Web Design digital carbon ratings, by page transfer size against the HTTP Archive; equivalents are the US EPA Greenhouse Gas Equivalencies.
+- The side panel leads with the grade and **Present**; the breakdown, this window's sites and settings fold away.
+- Browsing history, for the assessment of your own browsing, is now off by default with no prompt; turn it on in Settings.
+
 ### Site audits
 - **Start audit / Stop audit** in the panel records one site's pages, with what each is made of, independently of page history. Pages still open when the audit stops are included.
 - **Audit report** (`audit.html`): headline cards, a "what to fix first" list (large images, other-domain share and the largest other domains, JPEG/PNG that could be AVIF/WebP, font count, heaviest files across the site), and every page with its ten heaviest files. Prints, and downloads as CSV or JSON with the method and settings.

@@ -277,6 +277,32 @@ It is meant for following a site over time, not as a figure to report on its own
 - **Operational:** all figures agree within 0.01%, including the green-hosting rule.
 - **Embodied:** agrees exactly once CO2.js's fixed 494 gCO₂e/kWh is replaced by this extension's 458.
 
+## 11. Grades and everyday equivalents
+
+**Grades.** The meeting view grades a page with the Sustainable Web Design digital carbon ratings. Each band is a percentile of page transfer size in the HTTP Archive's June 2023 crawl:
+
+| Grade | Up to | Lighter than |
+|---|---|---|
+| A+ | 272.51 KB | 95% of pages |
+| A | 531.15 KB | 90% |
+| B | 975.85 KB | 80% |
+| C | 1,410.39 KB | 70% |
+| D | 1,875.01 KB | 60% |
+| E | 2,419.56 KB | 50% |
+| F | more | — |
+
+The ratings also publish these thresholds as grams (0.040 g for A+ up to 0.359 g for E): the same sizes at the model's reference settings, 494 gCO₂e/kWh with operational and embodied energy and every visit a first visit. Carbon Readout grades on the size, so a grade does not change with the grid setting. A verified green host is graded as the lighter page with the same reference grams: its size is scaled by 0.245/0.300, the model's energy per GB without and with data-centre running energy.
+
+An audit is graded on its pages' average first-visit weight: the measured first visit where **Measure caching** was used, otherwise the last load. A live page is graded on what it has downloaded so far.
+
+**Equivalents.** The meeting view converts CO₂e with the US EPA Greenhouse Gas Equivalencies (updated August 2026):
+
+- **Distance driven:** 393 g CO₂e per mile in an average US petrol car (3.93 × 10⁻⁴ t), so 244 g per km.
+- **Smartphones charged:** 12.4 g per charge (1.24 × 10⁻⁵ t).
+- **Trees for a year:** 60 kg per urban tree per year (0.060 t).
+
+These are US averages, for scale rather than precision. The yearly figure uses the same per-visit CO₂e as the audit report, at the audience grid if one is set.
+
 ---
 
 ## Sources
@@ -288,4 +314,6 @@ It is meant for following a site over time, not as a figure to report on its own
 - **Malmodin et al. (2023)** — user device energy and the embodied split. <https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4424264>
 - **ITU (2023)** — total internet traffic, 5.29 ZB. <https://www.itu.int/itu-d/reports/statistics/>
 - **Ember** — grid carbon intensity, CC BY-SA 4.0. <https://ember-climate.org/data/data-explorer/>
+- **Sustainable Web Design digital carbon ratings** — the grade bands. <https://sustainablewebdesign.org/digital-carbon-ratings/>
+- **US EPA Greenhouse Gas Equivalencies** — distance driven, phone charges and trees. <https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references>
 - **HTTP Archive Web Almanac** — page weight growth. <https://almanac.httparchive.org/en/2022/page-weight>

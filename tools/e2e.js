@@ -4,7 +4,7 @@
 
    Loads the built Chrome extension (dist/chrome) into headless Chrome and
    checks it against a local test site whose file sizes are known: what the
-   extension counts, the badge, history consent, an audit, first and returning
+   extension counts, the badge, history consent, an audit, the meeting view, first and returning
    measurement, a budget, and the audit report and panel pages.
 
      sh build.sh chrome && node tools/e2e.js
@@ -213,7 +213,9 @@ const within = (a, b, frac) => b > 0 && Math.abs(a - b) / b <= frac;
     for (const [file, expr] of [
       ["audit.html", `document.getElementById("c-pages").textContent`],
       ["panel.html", `document.getElementById("audit-start") ? "ok" : ""`],
-      ["assessment.html", `document.title`]
+      ["assessment.html", `document.title`],
+      [`present.html#${started}`, `document.getElementById("grade").textContent`],
+      [`present.html?tab=${tid}`, `document.getElementById("grade").textContent`]
     ]) {
       const before = exceptions.length;
       const { targetId: t } = await cdp.send("Target.createTarget", { url: "about:blank" });
@@ -223,7 +225,8 @@ const within = (a, b, frac) => b > 0 && Math.abs(a - b) / b <= frac;
       await sleep(1500);
       const r = await cdp.send("Runtime.evaluate", { expression: expr, returnByValue: true }, s);
       const errs = exceptions.slice(before).map((e) => e.exception?.description?.split("\n")[0] || e.text);
-      check(`${file} renders without errors`, Boolean(r.result?.value) && !errs.length,
+      check(`${file.replace(/[#?].*/, "")}${file.includes("?") ? " (live)" : ""} renders without errors`,
+        Boolean(r.result?.value) && r.result.value !== "–" && !errs.length,
         errs.length ? errs.join("; ") : String(r.result?.value));
       await cdp.send("Target.closeTarget", { targetId: t });
     }
