@@ -1,6 +1,8 @@
+# Build output — sh build.sh chrome|firefox
+dist/
+
 # macOS
 .DS_Store
-manifest.json
 
 # Packaged extension artefacts — the .pem is a private signing key
 *.crx

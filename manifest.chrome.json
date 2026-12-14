@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Carbon Readout",
+  "version": "8.17.0",
+  "description": "Live CO2e per page and per window session, plus a per-visit averaged assessment for sustainability reporting.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "webRequest",
+    "storage",
+    "unlimitedStorage",
+    "sidePanel"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/model.js", "src/content.js"],
+      "all_frames": true,
+      "run_at": "document_start"
+    }
+  ],
+  "commands": {
+    "open-panel": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+E",
+        "mac": "Command+Shift+E"
+      },
+      "description": "Open the carbon side panel in this window"
+    },
+    "open-assessment": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+A",
+        "mac": "Command+Shift+A"
+      },
+      "description": "Open the digital sustainability assessment"
+    }
+  },
+  "action": {
+    "default_title": "Carbon Readout"
+  }
+}

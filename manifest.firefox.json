@@ -1,26 +1,31 @@
 {
   "manifest_version": 3,
   "name": "Carbon Readout",
-  "version": "8.14.0",
+  "version": "8.17.0",
   "description": "Live CO2e per page and per window session, plus a per-visit averaged assessment for sustainability reporting.",
-  "minimum_chrome_version": "116",
+  "browser_specific_settings": {
+    "gecko": {
+      "strict_min_version": "115.0"
+    }
+  },
   "permissions": [
     "webRequest",
     "storage",
-    "unlimitedStorage",
-    "sidePanel"
+    "unlimitedStorage"
   ],
   "host_permissions": ["<all_urls>"],
   "background": {
-    "service_worker": "src/background.js"
+    "scripts": ["src/model.js", "src/background.js"]
   },
-  "side_panel": {
-    "default_path": "panel.html"
+  "sidebar_action": {
+    "default_panel": "panel.html",
+    "default_title": "Carbon Readout",
+    "open_at_install": false
   },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["src/content.js"],
+      "js": ["src/model.js", "src/content.js"],
       "all_frames": true,
       "run_at": "document_start"
     }

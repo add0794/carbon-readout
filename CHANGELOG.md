@@ -1,0 +1,42 @@
+# Changelog
+
+## 8.17.0
+
+### Fixed
+- **Single-page apps re-charged earlier routes.** A route change cleared `seen`, so every Resource Timing entry still in the buffer was reported again and charged to the new route, along with the document download. A `startTime` watermark now excludes earlier routes; the document download counts once.
+- **A page was still recorded twice on navigation.** `tabs.onUpdated` began the view and the document's `hello` began it again, recording a partial visit. The `hello` now claims a view `tabs.onUpdated` began.
+- **Ledger writes were lost.** `recordPage` read, changed and wrote the whole ledger with no ordering, so closing a window kept only the last tab's write. Writes (and Clear) now run one at a time.
+- **"Last N days" counted all-time bytes.** Each ledger page now keeps per-day bytes, visits and types; the assessment sums only days in the period. Older records fall back to `lastSeen`.
+- **An open tab on an already-recorded page added bytes but no visit**, overstating its average.
+- **Cache hits were counted twice** (content script and `webRequest`). `webRequest` alone counts them.
+- **The per-tab URL cap did not cap.** Past 3,000 URLs each request got a new key; they now fold into one entry per type.
+- **An uncompressed `Content-Length` estimate could overwrite an exact transfer size.**
+- **Heavy pages were under-counted:** the Resource Timing buffer (250 entries by default) is raised to 10,000.
+- **The assessment's Clear prompt counted open tabs as recorded pages.**
+- **The panel ignored settings changed elsewhere** (the assessment's grid box); it now listens.
+- **The panel said "operational energy only" with embodied energy on.**
+- **A tab closing after its window could recreate that window's session.**
+
+### Added
+- `manifest.chrome.json`, `manifest.firefox.json` and `build.sh`, which builds `dist/chrome/` and `dist/firefox/` and refuses to build when versions disagree.
+- CSV and JSON export in the assessment.
+- Tests for the byte merge, the route filter, URL keys and day keys.
+
+### Changed
+- `model.js` is the single home of the arithmetic, formatting, URL keys and the average rule; the content script, panel and assessment no longer keep copies.
+- The assessment builds its summary as text, not HTML, since it quotes visited URLs.
+
+### Removed
+- The fallback copy of `summariseLedger` in `background.js`, `AUTO_COLD` and the `cold` fields, the `pageviews` setting, the `snapshot-self` message and `requests` field, and the empty `#alert` elements.
+
+## 8.16.0
+- Route handler: content script sends `{type: "route"}`; one guard (`ROUTE_MIN_MS`) commits the view, so badge and panel agree.
+- Average denominator: cumulative bytes ÷ measured visits, not ÷ every visit (one 640 KB page beside three cache-served visits had printed 160 KB). Arithmetic moved to `model.js`; average gated at 3 measured pages.
+- Panel version line reads the manifest instead of a hardcoded number that never matched the worker.
+- The assessment honours the embodied-energy switch; Clear asks first and says how much it deletes; the method is printed beside the figures.
+
+## 8.15.0
+- Every page was getting two visits: `tabs.onUpdated {status: "loading"}` pre-set the tab's URL, so `beginView` recorded the incoming page as a 0-byte visit. `beginView` now records only when the key changed, the page has bytes, or a second has passed.
+
+## 8.14.1
+- `recordPage` refuses a repeat for the same page inside the settle window, so a navigation and a tab close close together are one visit.

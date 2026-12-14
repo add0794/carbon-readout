@@ -1,32 +1,28 @@
 /* ============================================================================
-   content.js — Carbon Readout v7.2.8
+   content.js — Carbon Readout
 
-   Two jobs: read the page's exact Resource Timing sizes, and draw the centred
-   readout. Runs in every frame for the counting; the chip only draws in the top
-   frame, so it appears once per page.
+   Runs in every frame, after model.js. Three jobs: report the exact size of
+   everything the page fetched, restart the count when the page navigates
+   without a reload, and draw the ambient chip in the top frame.
 
-   SELF-CONTAINED. The carbon constants and formatters are defined here rather
-   than in a shared file, because a Manifest V3 content script cannot import and
-   a second file to load is a second thing to get wrong. panel.js carries its
-   own copy of the same numbers — see the note there about keeping them equal.
+   The counting rules are the hard-won part:
+   • transferSize is the true compressed on-wire size, headers included, but only
+     for same-origin resources and hosts that send Timing-Allow-Origin.
+   • The worker falls back to Content-Length (uncompressed) for everything else.
+   • Cache hits are not reported as bytes, because nothing crossed the network.
+     webRequest counts them, so the panel can say how many were ignored.
 
-   Order matters: the Resource Timing loop and the mount run synchronously at
-   the top, and only then does anything async happen. In an earlier version an
-   async storage call threw before the mount and the chip never existed at all.
-
-   Units are decimal throughout (1 MB = 1,000,000 bytes), matching the GB the
-   carbon maths divides by, so bytes and CO2 reconcile on screen.
+   Order matters: the Resource Timing loop and the mount run synchronously at the
+   top, and only then does anything async happen.
    ========================================================================= */
 
-const KWH_PER_GB = 0.194;          // operational: 0.055 + 0.059 + 0.080
-const KWH_PER_GB_EMBODIED = 0.106; // 0.012 + 0.013 + 0.081
-const DEFAULT_GRID = 494;          // gCO2e/kWh, global average
+const CONTENT_VERSION = "8.17.0";
+const M = globalThis.CR_MODEL;
 
 const SITE_KEY = location.hostname || "unknown";
 
-/* One id per document. crypto.randomUUID needs a secure context, so http://
-   pages fall back to time + randomness. Either way it is unique per load and
-   stable for the life of the document. */
+/* One id per document, so the worker can tell a reload from an in-page route
+   change. crypto.randomUUID needs a secure context; http:// pages fall back. */
 const DOC_ID = (() => {
   try {
     if (globalThis.crypto && typeof crypto.randomUUID === "function") {
@@ -38,9 +34,7 @@ const DOC_ID = (() => {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 })();
 
-/* --- announce this document (top frame only) ----------------------------
-   Fires at document_start, before any bytes are counted, so the worker can
-   close out the previous page and open a visit for this one. */
+/* --- announce this document (top frame only) ---------------------------- */
 
 if (window.top === window) {
   try {
@@ -51,13 +45,23 @@ if (window.top === window) {
     });
     if (p && typeof p.catch === "function") p.catch(() => {});
   } catch {
-    // Worker asleep or extension reloading; the next page load retries.
+    // Worker asleep; the next page load retries.
   }
 }
 
 /* --- counting (every frame) -------------------------------------------- */
 
+/* The default buffer holds 250 entries and then silently stops recording, which
+   under-counted every heavy page. */
+try {
+  performance.setResourceTimingBufferSize(10000);
+} catch {
+  // Not exposed; the default buffer stands.
+}
+
 const seen = new Set();
+/* Entries that started before the current route belong to an earlier route. */
+let routeStart = 0;
 
 function report(entries) {
   if (!entries.length) return;
@@ -65,23 +69,26 @@ function report(entries) {
     const p = chrome.runtime.sendMessage({ type: "rt", entries });
     if (p && typeof p.catch === "function") p.catch(() => {});
   } catch {
-    // Service worker asleep or extension reloading — the next poll retries.
+    // Worker asleep or extension reloading — the next poll retries.
   }
 }
 
 function collect() {
-  const fresh = [];
+  const fresh = M.freshEntries(
+    performance.getEntriesByType("resource"),
+    seen,
+    routeStart
+  );
 
-  for (const e of performance.getEntriesByType("resource")) {
-    if (!e.name || seen.has(e.name)) continue;
-    seen.add(e.name);
-    if (e.transferSize > 0) fresh.push({ url: e.name, bytes: e.transferSize });
-  }
-
+  /* The document download belongs to the first route only. */
   const nav = performance.getEntriesByType("navigation")[0];
-  if (nav && nav.transferSize > 0 && !seen.has(location.href)) {
-    seen.add(location.href);
-    fresh.push({ url: location.href, bytes: nav.transferSize });
+  if (nav && nav.transferSize > 0 && !routeStart && !seen.has("navigation")) {
+    seen.add("navigation");
+    fresh.push({
+      url: location.href,
+      bytes: nav.transferSize,
+      initiatorType: "navigation"
+    });
   }
 
   report(fresh);
@@ -100,10 +107,65 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") collect();
 });
 
-/* --- the chip (top frame only) ----------------------------------------- */
+/* --- route watcher: an in-page navigation starts a new measurement --------
+   Only the top frame speaks for the document. Sub-frames keep counting their own
+   resources into the same tab, which is correct: an iframe's bytes are the page's
+   bytes.
+   ---------------------------------------------------------------------- */
+
+let routeHref = location.href;
+
+function onRouteChanged() {
+  if (location.href === routeHref) return;
+  routeHref = location.href;
+
+  /* Flush what belongs to the old route first, then move the watermark so the
+     old route's entries, still in the timing buffer, are never re-reported. */
+  collect();
+  routeStart = performance.now();
+
+  if (window.top === window) {
+    try {
+      const p = chrome.runtime.sendMessage({
+        type: "route",
+        url: location.href,
+        docId: DOC_ID
+      });
+      /* Collect only once the worker has started the new view, or the new
+         route's first bytes land in the old page's count. */
+      if (p && typeof p.then === "function") p.then(collect, collect);
+      else collect();
+    } catch {
+      // Worker asleep; tabs.onUpdated will still see the URL change.
+      collect();
+    }
+  } else {
+    collect();
+  }
+}
+
+/* Navigation API where it exists: it fires once per committed same-document
+   navigation, including ones that pushState and replaceState cause. */
+if (globalThis.navigation && typeof navigation.addEventListener === "function") {
+  navigation.addEventListener("navigatesuccess", onRouteChanged);
+} else {
+  for (const method of ["pushState", "replaceState"]) {
+    const original = history[method];
+    if (typeof original !== "function") continue;
+    history[method] = function (...args) {
+      const out = original.apply(this, args);
+      onRouteChanged();
+      return out;
+    };
+  }
+  addEventListener("popstate", onRouteChanged);
+  addEventListener("hashchange", onRouteChanged);
+}
+
+/* --- the ambient chip (top frame only) --------------------------------- */
 
 const cfg = {
-  grid: DEFAULT_GRID,
+  grid: M.DEFAULT_GRID,
   enabled: true,
   collapsed: false,
   embodied: false
@@ -111,16 +173,16 @@ const cfg = {
 
 if (window.top === window) {
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bootPill, { once: true });
+    document.addEventListener("DOMContentLoaded", bootChip, { once: true });
   } else {
-    bootPill();
+    bootChip();
   }
 }
 
-function bootPill() {
+function bootChip() {
   try {
     runChip();
-    console.debug("[carbon-readout] chip mounted");
+    console.debug(`[carbon-readout] content ${CONTENT_VERSION} chip mounted`);
   } catch (e) {
     console.warn("[carbon-readout] chip failed to mount:", e);
   }
@@ -168,7 +230,6 @@ function runChip() {
         }
       }
 
-      /* expanded: one line, pill shaped, deliberately small */
       .chip {
         pointer-events: auto;
         display: inline-flex;
@@ -203,7 +264,6 @@ function runChip() {
       }
       .x:hover { color: var(--ink); }
 
-      /* collapsed: a dot you can click to bring it back */
       .pill-dot {
         pointer-events: auto;
         display: none;
@@ -229,11 +289,11 @@ function runChip() {
       <span class="dot" aria-hidden="true"></span>
       <span class="v" id="v">—</span>
       <span class="u" aria-hidden="true">CO₂e</span>
-      <span class="s" id="s">measuring…</span>
+      <span class="s" id="s">this page · measuring…</span>
       <button class="x" id="x" title="Collapse to a dot" aria-label="Collapse carbon readout to a dot">×</button>
     </div>
 
-    <button class="pill-dot" id="pill-dot" title="Show carbon readout" aria-label="Expand carbon readout">
+    <button class="pill-dot" id="pill-dot" title="Carbon readout hidden — click to show. Turn it off for good in the side panel (Show on-page readout)." aria-label="Show carbon readout. Turn it off for good in the side panel.">
       <span class="dot" aria-hidden="true"></span>
     </button>
   `;
@@ -249,10 +309,9 @@ function runChip() {
     pillDot.style.display = cfg.collapsed ? "inline-flex" : "none";
   }
 
-  /* --- collapse state: session storage, best effort ---------------------
-     chrome.storage.session is trusted-contexts only unless background.js has
-     called setAccessLevel, so every access here is guarded. A failure costs the
-     per-site memory, never the chip. */
+  /* Session storage is trusted-contexts only unless the worker called
+     setAccessLevel. Every access is guarded: a failure costs the per-site
+     memory of a collapsed chip, never the chip. */
 
   async function readCollapsed() {
     try {
@@ -284,26 +343,7 @@ function runChip() {
   root.getElementById("x").addEventListener("click", () => setCollapsed(true));
   pillDot.addEventListener("click", () => setCollapsed(false));
 
-  /* --- rendering ------------------------------------------------------- */
-
-  const kwhPerGb = () =>
-    KWH_PER_GB + (cfg.embodied ? KWH_PER_GB_EMBODIED : 0);
-
-  const grams = (bytes) => (bytes / 1e9) * kwhPerGb() * cfg.grid;
-
-  function fmtCO2(g) {
-    if (!isFinite(g) || g <= 0) return "0 mg";
-    if (g < 1) return `${(g * 1000).toFixed(1)} mg`;
-    return `${g.toFixed(3)} g`;
-  }
-
-  /* Decimal units, matching the GB the carbon maths divides by. */
-  function fmtBytes(b) {
-    if (!b) return "0 B";
-    if (b < 1000) return `${Math.round(b)} B`;
-    if (b < 1e6) return `${(b / 1e3).toFixed(0)} KB`;
-    return `${(b / 1e6).toFixed(1)} MB`;
-  }
+  const grams = (bytes) => M.co2(bytes, cfg.grid, cfg.embodied);
 
   async function tick() {
     if (!cfg.enabled) return;
@@ -311,32 +351,37 @@ function runChip() {
 
     let snap;
     try {
-      snap = await chrome.runtime.sendMessage({ type: "snapshot-self" });
+      snap = await chrome.runtime.sendMessage({ type: "live-self" });
     } catch {
-      return; // worker asleep; next tick retries
+      return;
     }
     if (!snap) {
-      elS.textContent = "waiting for data…";
+      elV.textContent = "—";
+      elS.textContent = "this page · waiting for data…";
       return;
     }
 
-    const pageBytes = snap.pageBytes || 0;
-    const page = grams(pageBytes);
-    const windowG = grams(snap.sessionTotalBytes || 0);
+    const bytes = snap.pageBytes || 0;
 
-    elV.textContent = fmtCO2(page);
-    elS.textContent = `${fmtBytes(pageBytes)} · window ${fmtCO2(windowG)}`;
+    /* A tab that has fetched nothing measurable yet — a fresh route, a page
+       still loading, a cache-only page — must not display a figure left over
+       from the page before it. */
+    if (!bytes) {
+      elV.textContent = "—";
+      elS.textContent = "this page · measuring…";
+    } else {
+      elV.textContent = M.formatCO2(grams(bytes));
+      elS.textContent = `this page · ${M.formatBytes(bytes)}`;
+    }
 
-    /* The chip stays one line, so the full model note lives in the tooltip. */
     const model = cfg.embodied ? "operational + embodied" : "operational only";
-    chip.title = snap.host
-      ? `${snap.host} — this page so far\n` +
-        `Window session total: ${fmtCO2(windowG)}\n` +
-        `Bytes × ${kwhPerGb().toFixed(3)} kWh/GB × ${cfg.grid} gCO₂e/kWh (${model})`
-      : "Not a trackable page";
+    chip.title =
+      (snap.host ? `${snap.host} — this page, live\n` : "Not a trackable page\n") +
+      `${bytes} bytes × ${M.kwhPerGb(cfg.embodied).toFixed(3)} kWh/GB × ${cfg.grid} gCO₂e/kWh ` +
+      `(${model})\n` +
+      "This is an estimate from page weight, not a measurement.\n" +
+      "Hide for good: side panel → Show on-page readout.";
   }
-
-  /* --- mount and start -------------------------------------------------- */
 
   document.documentElement.appendChild(host);
   applyState();
@@ -355,10 +400,10 @@ function runChip() {
     try {
       const local = await chrome.storage.local.get({
         readout: true,
-        grid: DEFAULT_GRID,
+        grid: M.DEFAULT_GRID,
         embodied: false
       });
-      cfg.grid = Number(local.grid) || DEFAULT_GRID;
+      cfg.grid = Number(local.grid) || M.DEFAULT_GRID;
       cfg.enabled = local.readout !== false;
       cfg.embodied = Boolean(local.embodied);
       cfg.collapsed = await readCollapsed();
@@ -371,7 +416,7 @@ function runChip() {
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
-    if (changes.grid) cfg.grid = Number(changes.grid.newValue) || DEFAULT_GRID;
+    if (changes.grid) cfg.grid = Number(changes.grid.newValue) || M.DEFAULT_GRID;
     if (changes.embodied) cfg.embodied = Boolean(changes.embodied.newValue);
     if (changes.readout) {
       cfg.enabled = changes.readout.newValue !== false;

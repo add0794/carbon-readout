@@ -99,8 +99,10 @@
   button:hover { color: var(--ink); border-color: var(--accent); }
   button.primary { color: var(--accent); border-color: #2f5a44; }
   button.primary:hover { background: #16241d; }
+  button.danger:hover { color: var(--bad); border-color: #4a2a1d; }
   button:disabled { opacity: 0.45; cursor: default; }
   button:disabled:hover { color: var(--muted); border-color: var(--line); }
+
   .banner {
     border: 1px solid #4a3c1d;
     background: #231c0d;
@@ -111,7 +113,6 @@
     margin-bottom: 9px;
     line-height: 1.5;
   }
-  .banner.bad { border-color: #4a2a1d; background: #24110d; color: var(--bad); }
 
   .list { margin: 6px 0 0; padding: 0; list-style: none; }
   .list li {
@@ -137,16 +138,23 @@
     margin-left: 5px;
     vertical-align: 1px;
   }
+
+  /* The visit count took a tester thirty seconds to find: small and pale.
+     Contrast and weight, not size — it must read without hovering. */
   .visits {
-    color: var(--muted);
+    color: var(--ink);
+    opacity: 0.85;
     font-size: 10px;
+    font-weight: 600;
     margin-left: 5px;
     font-variant-numeric: tabular-nums;
   }
-  .visits-one { color: #6f8a7c; }
+  .visits-one { opacity: 0.6; }
+
   .empty { color: var(--muted); font-style: italic; padding: 6px 0; font-size: 11px; }
   .hint { color: var(--muted); font-size: 10.5px; margin: 4px 0 0; line-height: 1.5; }
   .hint b { color: var(--ink); font-weight: 600; }
+  .hint.method { color: var(--dim); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
   input[type="number"] {
     width: 74px;
     background: var(--card2);
@@ -189,7 +197,6 @@
   <div class="site" id="site">Waiting for a page…</div>
   <div class="path" id="path">&nbsp;</div>
 
-  <div id="alert"></div>
 
   <div class="card">
     <div class="label">This window · session total</div>
@@ -222,9 +229,11 @@
     <div class="row"><span class="k">Websites recorded</span><span class="v" id="m-sites">—</span></div>
     <div class="row"><span class="k">Average page weight</span><span class="v" id="m-average">—</span></div>
 
+    <p class="hint method" id="m-method"></p>
+
     <div class="btns" style="margin-top:10px">
       <button class="primary" id="open-assessment">Open assessment</button>
-      <button id="clear-pages">Clear recorded pages</button>
+      <button class="danger" id="clear-pages">Clear recorded pages</button>
     </div>
 
     <p class="hint">
@@ -232,8 +241,10 @@
       sitemap, no crawl, nothing to configure. <b>Open assessment</b> opens the
       sustainability dashboard in a new tab, filled from those recordings.
       <br />
-      A page's figure is replaced each time you revisit it, so the average
-      reflects what the page weighs now rather than a sum of history.
+      The record keeps a running sum: the average divides everything a page has
+      transferred by the visits that produced bytes. A page whose loads all came
+      from cache contributes nothing to either side, and the average stays
+      hidden until three pages have been measured.
     </p>
   </div>
 
@@ -256,17 +267,18 @@
     </div>
 
     <div class="btns" style="margin-top:10px">
-      <button id="reset">Reset this window's session</button>
+      <button class="danger" id="reset">Reset this window's session</button>
     </div>
 
-    <p class="hint">
-      This is the only off switch for the chip. The × on the chip just collapses
-      it to a dot at the top centre — click that dot to expand it again.
-    </p>
+    <div class="banner">
+      <b>This is the only off switch for the chip.</b> The × on the chip just
+      collapses it to a dot at the top centre — click that dot to expand it again.
+    </div>
   </div>
 
   <div class="version" id="versions">—</div>
 
+  <script src="src/model.js"></script>
   <script src="src/panel.js"></script>
 </body>
 </html>

@@ -1,60 +1,27 @@
 /* ============================================================================
-   panel.js — Carbon Readout v8.8.0
+   panel.js — Carbon Readout
 
-   THE SESSION PANEL, PLUS WHAT THE LEDGER HAS COLLECTED.
-
-   WHAT CHANGED IN 8.8.0
-   • The "Whole site" sitemap crawl is gone: it required an http(s) URL, kept
-     receiving a file:// path, and failed silently. Three read-only counters
-     replace it — pages recorded, websites recorded, average page weight — plus
-     a button that opens the assessment and one that clears the ledger.
-   • Nothing here is configured or triggered. The ledger fills as you browse.
-
-   WHAT THE SESSION PANEL STILL SHOWS
-   • Session total for this window, open tabs, this page, and the ranked site
-     list with ×N visit counts. This is the readout; the ledger is the report.
+   The session panel, plus what the ledger has collected. Runs after model.js.
 
    THE WORKER CONTRACT this file depends on, from snapshotFor() in background.js:
      host, path, pageBytes, sessionCommittedBytes, sessionTotalBytes,
      sessionVisits, sessionSince, liveBytes, liveTabs, liveHosts, sites,
-     siteCommittedBytes, siteVisits, fromCache, cold, openTabs, measured,
-     settings, workerVersion
-   If the version line shows two different numbers, background.js is stale and
-   some of these will be missing.
-
-   Units are decimal (1 MB = 1,000,000 bytes), matching the GB the carbon maths
-   divides by, so bytes and CO2 reconcile on screen.
+     siteCommittedBytes, siteVisits, fromCache, openTabs, measured,
+     workerVersion
    ========================================================================= */
 
-const PANEL_VERSION = "8.8.0";
-
-const KWH_PER_GB = 0.194;          // operational: 0.055 + 0.059 + 0.080
-const KWH_PER_GB_EMBODIED = 0.106; // 0.012 + 0.013 + 0.081
-const DEFAULT_GRID = 494;          // gCO2e/kWh, global average
+const PANEL_VERSION = chrome.runtime.getManifest().version;
+const M = globalThis.CR_MODEL;
 
 const $ = (id) => document.getElementById(id);
 
-let grid = DEFAULT_GRID;
+let grid = M.DEFAULT_GRID;
 let embodied = false;
 
-const kwhPerGb = () => KWH_PER_GB + (embodied ? KWH_PER_GB_EMBODIED : 0);
-const co2 = (bytes) => ((bytes || 0) / 1e9) * kwhPerGb() * grid;
-
-function formatCO2(g) {
-  if (!isFinite(g) || g <= 0) return "0 mg";
-  if (g < 1) return `${(g * 1000).toFixed(1)} mg`;
-  return `${g.toFixed(3)} g`;
-}
-
-/* Decimal units, matching the GB the carbon maths divides by. Binary units made
-   6.28 MB print as "6.0 MB" beside a decimal-derived CO2 figure, so the two
-   columns never reconciled on screen. */
-function formatBytes(b) {
-  if (!b) return "0 B";
-  if (b < 1000) return `${Math.round(b)} B`;
-  if (b < 1e6) return `${(b / 1e3).toFixed(0)} KB`;
-  return `${(b / 1e6).toFixed(2)} MB`;
-}
+const kwhPerGb = () => M.kwhPerGb(embodied);
+const co2 = (bytes) => M.co2(bytes, grid, embodied);
+const formatCO2 = M.formatCO2;
+const formatBytes = M.formatBytes;
 
 function formatWh(bytes) {
   const wh = ((bytes || 0) / 1e9) * kwhPerGb() * 1000;
@@ -78,26 +45,41 @@ function formatSince(ms) {
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const fmtInt = (n) => (n || 0).toLocaleString("en-US");
 
-/* The version line is the fastest way to see whether what is loaded matches what
-   is on disk. Both numbers come from the running code, not from a file. */
+/* --- the version line ----------------------------------------------------
+   Only a genuinely different build is a problem. The worker answers a moment
+   after the panel opens on a fresh install, and a warning in that window is
+   noise, not a finding.
+   ---------------------------------------------------------------------- */
+
+const OPEN_GRACE_MS = 3000;
+const openedAt = Date.now();
+
 function renderVersions(workerVersion) {
   const el = $("versions");
   if (!el) return;
 
-  const worker = workerVersion || "not responding";
+  const worker = workerVersion || "";
 
-  if (worker === PANEL_VERSION) {
-    el.textContent = `panel ${PANEL_VERSION} · worker ${worker}`;
+  if (!worker || worker === PANEL_VERSION) {
+    el.textContent = `v${PANEL_VERSION}`;
     el.className = "version";
-    el.title = "Both halves are the same build.";
-  } else {
-    el.textContent = `panel ${PANEL_VERSION} · worker ${worker} — reload the extension`;
-    el.className = "version mismatch";
-    el.title =
-      "The two halves are different builds. Reload on chrome://extensions or " +
-      "about:debugging, then close and reopen this panel. If the worker still " +
-      "shows an old number, background.js on disk is not the current file.";
+    el.title = worker
+      ? "Panel and worker are the same build."
+      : "Waiting for the background worker.";
+    return;
   }
+
+  if (Date.now() - openedAt < OPEN_GRACE_MS) {
+    el.textContent = `v${PANEL_VERSION}`;
+    el.className = "version";
+    el.title = "Worker is still starting; checking build numbers.";
+    return;
+  }
+
+  el.textContent = `v${PANEL_VERSION} · worker ${worker} — different builds`;
+  el.className = "version mismatch";
+  el.title =
+    "Reload the extension on chrome://extensions, then close and reopen this panel.";
 }
 
 async function activeTabId() {
@@ -242,18 +224,57 @@ function paint(snap) {
   }
 
   /* what the ledger has collected */
-  const m = snap.measured || { pages: 0, sites: 0, averageBytes: 0 };
+  const m = snap.measured || {
+    pages: 0,
+    sites: 0,
+    averageBytes: 0,
+    measuredPages: 0,
+    averageReady: false
+  };
+
+  const measuredPages = m.measuredPages || 0;
+  const avgReady = Boolean(m.averageReady);
+
   $("m-pages").textContent = fmtInt(m.pages);
   $("m-sites").textContent = fmtInt(m.sites);
-  $("m-average").textContent = m.averageBytes
-    ? `${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))}`
-    : "—";
+
+  $("m-average").textContent =
+    avgReady && m.averageBytes
+      ? `${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))}`
+      : "—";
+
+  $("m-average").title = avgReady
+    ? `${formatBytes(m.averageBytes)} per measured visit`
+    : `Appears at ${M.MIN_MEASURED_PAGES} measured pages — ${measuredPages} so far.`;
+
+  /* The arithmetic, beside the figure it produced, so nobody has to take the
+     README's word for it. */
+  $("m-method").textContent =
+    avgReady && m.averageBytes
+      ? `${formatBytes(m.averageBytes)} per measured visit × ` +
+        `${kwhPerGb().toFixed(3)} kWh/GB × ${grid} gCO₂e/kWh. ` +
+        (embodied ? "Operational + embodied energy" : "Operational energy only") +
+        "; CPU work and blocked third parties excluded."
+      : `Average appears at ${M.MIN_MEASURED_PAGES} measured pages — ` +
+        `${measuredPages} so far.`;
+
   $("open-assessment").disabled = !m.pages;
 }
 
 /* --- actions ------------------------------------------------------------ */
 
+/* A clear that does not say how much is being destroyed trains people to click
+   through it. The prompt names the count and what survives. */
 $("reset").addEventListener("click", async () => {
+  if (
+    !window.confirm(
+      "Reset this window's session totals?\n\n" +
+        "Pages already recorded in the ledger stay."
+    )
+  ) {
+    return;
+  }
+
   const tabId = await activeTabId();
   try {
     await chrome.runtime.sendMessage({ type: "reset-session", tabId });
@@ -271,6 +292,26 @@ $("open-assessment").addEventListener("click", () => {
 });
 
 $("clear-pages").addEventListener("click", async () => {
+  let pages = 0;
+  try {
+    const snap = await chrome.runtime.sendMessage({
+      type: "snapshot",
+      tabId: await activeTabId()
+    });
+    pages = snap?.measured?.pages || 0;
+  } catch {}
+
+  if (!pages) return;
+
+  if (
+    !window.confirm(
+      `Delete the ledger for ${plural(pages, "recorded page")}?\n\n` +
+        "This cannot be undone. Session totals and open tabs stay."
+    )
+  ) {
+    return;
+  }
+
   await chrome.runtime.sendMessage({ type: "clear-pages" });
   render();
 });
@@ -279,12 +320,12 @@ $("clear-pages").addEventListener("click", async () => {
 
 async function loadSettings() {
   const local = await chrome.storage.local.get({
-    grid: DEFAULT_GRID,
+    grid: M.DEFAULT_GRID,
     readout: true,
     embodied: false
   });
 
-  grid = Number(local.grid) || DEFAULT_GRID;
+  grid = Number(local.grid) || M.DEFAULT_GRID;
   embodied = Boolean(local.embodied);
 
   $("grid").value = grid;
@@ -297,7 +338,7 @@ function save(patch) {
 }
 
 $("grid").addEventListener("change", (e) => {
-  grid = Math.min(1200, Math.max(1, Number(e.target.value) || DEFAULT_GRID));
+  grid = Math.min(M.MAX_GRID, Math.max(1, Number(e.target.value) || M.DEFAULT_GRID));
   e.target.value = grid;
   save({ grid });
   render();
@@ -311,6 +352,21 @@ $("embodied").addEventListener("change", (e) => {
 
 $("readout").addEventListener("change", (e) => {
   save({ readout: e.target.checked });
+});
+
+/* A change made elsewhere (the assessment's grid box) reaches this panel too. */
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes.grid) {
+    grid = Number(changes.grid.newValue) || M.DEFAULT_GRID;
+    $("grid").value = grid;
+  }
+  if (changes.embodied) {
+    embodied = Boolean(changes.embodied.newValue);
+    $("embodied").checked = embodied;
+  }
+  if (changes.readout) $("readout").checked = changes.readout.newValue !== false;
+  if (changes.grid || changes.embodied) render();
 });
 
 /* --- loop, gated on visibility ----------------------------------------- */

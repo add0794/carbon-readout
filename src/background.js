@@ -1,63 +1,44 @@
 /* ============================================================================
-   background.js — Carbon Readout v8.14.0
+   background.js — Carbon Readout
 
-   WHAT CHANGED IN 8.14.0 — the ledger keeps a RUNNING SUM, so a per-visit
-   average becomes possible
+   Counts the bytes each tab transfers, holds per-window sessions, and writes the
+   page ledger the assessment reads. Pure logic lives in model.js; version
+   history is in CHANGELOG.md.
 
-   Until now a page record held one weight, replaced on every load. That cannot
-   answer "what does visiting this page cost on average", because caching means
-   loads differ enormously: a cold first visit transfers megabytes, a warm
-   revisit transfers almost nothing. Averaging requires a sum, not a snapshot.
+   VIEWS
+   beginView() closes the page a tab is leaving and opens the next one. It
+   records the outgoing page only when it is genuinely a different page, has
+   bytes, or has settled for VIEW_SETTLE_MS. A view begun by tabs.onUpdated
+   waits for its document's hello, which claims it instead of beginning it
+   again (that double call was a second, phantom visit per page).
 
-   Each record now carries:
-     bytes          last MEASURED weight      — what a new visitor would pay
-     bytesTotal     sum of every measurement  — the numerator of the average
-     measuredLoads  how many loads produced a weight
-     types / typesTotal   the same split, last and cumulative
-     visits         every page view, including cache-served ones
-
-   HOW THE AVERAGE IS FORMED
-   Average per visit = bytesTotal ÷ visits. Visits is the denominator, not
-   measuredLoads, because a cache-served visit is still a visit and in this
-   byte model it costs nothing over the network. Excluding those would bias the
-   average upward — it would report the cold-load price as if it were typical.
-
-   The consequence is worth stating plainly, and the dashboard does: a page you
-   revisit often averages down toward its cached cost, while `bytes` still shows
-   what a first-time visitor transfers. Two different questions, two fields.
-
-   WHAT CHANGED IN 8.13.0 — a visit is recorded even when a page weighs nothing
-   measurable. beginView() only recorded a page when the live byte map was
-   non-empty, so every-cached loads vanished from the ledger entirely, and
-   recordPage() then dropped the rest on a zero total.
-
-   WHAT CHANGED IN 8.8.0 — the crawler is gone
-   The sitemap crawl needed an http(s) URL, kept receiving a file:// path, and
-   failed silently. Removed with it: the sitemap fetcher, the hidden-tab crawl
-   loop, the crawl store and the browsingData permission.
-
-   SESSIONS ARE SEPARATE
+   SESSIONS ARE SEPARATE FROM THE LEDGER
    Per-window totals, visit counts and the per-site map drive the panel and the
-   chip. The ledger is a longer-lived record for the report.
+   chip, and die with the window. The ledger is a longer-lived record for the
+   report. The two are never summed into one figure.
 
    STORAGE
-     session  tabs      { tabId: { host, path, url, docId, windowId, cold,
-                          fromCache, lastRouteAt, lastVisitAt,
+     session  tabs      { tabId: { host, path, url, docId, windowId, fromCache,
+                          lastRouteAt, lastVisitAt, viewStartedAt, awaitingDoc,
+                          lastRecordKey, lastRecordAt,
                           live: { url: {bytes, type, exact, t} } } }
      session  sessions  { windowId: { bytes, visits, since, sites: {
                           host: { bytes, visits, updated } } } }
      local    pages     { "https://host/path": { url, host, bytes, bytesTotal,
                           measuredLoads, types, typesTotal, visits,
+                          days: { "YYYY-MM-DD": {bytes, visits, types} },
                           firstSeen, lastSeen, unmeasured } }
-     local    settings  { grid, readout, embodied, pageviews }
+     local    settings  { grid, readout, embodied }
    ========================================================================= */
 
-const WORKER_VERSION = "8.14.0";
+const WORKER_VERSION = "8.17.0";
 
-/* Live readout, not a measurement run. True would force every load cold, making
-   reads comparable at the cost of loading each page twice — and it would make
-   the per-visit average meaningless, because every load would be cold. */
-const AUTO_COLD = false;
+/* Chrome runs this as a service worker and loads model.js here; Firefox lists
+   model.js ahead of this file in background.scripts. */
+if (typeof importScripts === "function") importScripts("model.js");
+
+const { hostOf, pathOf, urlKeyOf, dayKey, mergeEntry, summariseLedger } =
+  globalThis.CR_MODEL;
 
 const TABS_KEY = "tabs";
 const SESSIONS_KEY = "sessions";
@@ -65,19 +46,25 @@ const PAGES_KEY = "pages";
 
 const MAX_URLS_PER_TAB = 3000;
 const MAX_LEDGER_PAGES = 2000;
-const RECOUNT_AFTER_MS = 2000;
+const MAX_DAYS_PER_PAGE = 400;
 const ROUTE_MIN_MS = 400;
 const TAB_COUNT_TTL_MS = 1000;
 const PRUNE_EVERY_MS = 2000;
 const LEDGER_TTL_MS = 2000;
+const AWAIT_DOC_MS = 30000;
+
+/* How long after a view or a record a repeat for the same page is still treated
+   as the same view. One navigation produces tabs.onUpdated followed by the
+   document's hello, tens of milliseconds apart; a reload happens seconds or
+   minutes later. */
+const VIEW_SETTLE_MS = 1000;
 
 const HAS_SIDE_PANEL = Boolean(globalThis.chrome?.sidePanel?.open);
 const HAS_SIDEBAR = Boolean(globalThis.chrome?.sidebarAction?.open);
 
 console.info(
   `[carbon-readout] background ${WORKER_VERSION} — loaded ` +
-    `(sidePanel: ${HAS_SIDE_PANEL}, sidebarAction: ${HAS_SIDEBAR}, ` +
-    `autoCold: ${AUTO_COLD})`
+    `(sidePanel: ${HAS_SIDE_PANEL}, sidebarAction: ${HAS_SIDEBAR})`
 );
 
 function safe(label, fn) {
@@ -134,38 +121,6 @@ async function flushNow() {
 
 /* --- helpers ------------------------------------------------------------ */
 
-function hostOf(url) {
-  try {
-    const u = new URL(url);
-    if (!["http:", "https:"].includes(u.protocol)) return "";
-    return u.hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
-function pathOf(url) {
-  try {
-    const u = new URL(url);
-    if (!["http:", "https:"].includes(u.protocol)) return "";
-    return u.pathname || "/";
-  } catch {
-    return "";
-  }
-}
-
-/* The ledger key: origin plus path, query stripped. Two loads of ?utm_source=x
-   and ?ref=y are the same page for reporting. */
-function urlKeyOf(url) {
-  try {
-    const u = new URL(url);
-    if (!["http:", "https:"].includes(u.protocol)) return "";
-    return `${u.origin}${u.pathname}`;
-  } catch {
-    return "";
-  }
-}
-
 const TYPE_BY_EXT = {
   image: ["avif", "bmp", "gif", "ico", "jpeg", "jpg", "png", "svg", "webp"],
   script: ["js", "mjs", "cjs"],
@@ -201,8 +156,7 @@ async function settings() {
   return chrome.storage.local.get({
     grid: 494,
     readout: true,
-    embodied: false,
-    pageviews: 0
+    embodied: false
   });
 }
 
@@ -219,7 +173,10 @@ function state(tabId) {
       windowId: null,
       lastRouteAt: 0,
       lastVisitAt: 0,
-      cold: false,
+      viewStartedAt: 0,
+      lastRecordKey: "",
+      lastRecordAt: 0,
+      awaitingDoc: false,
       fromCache: 0,
       live: {}
     };
@@ -283,78 +240,80 @@ async function resolveWindowId(tabId) {
 function account(tabId, url, bytes, src, initiatorType) {
   if (!url || !bytes || bytes <= 0) return;
   const st = state(tabId);
-
-  const rec = st.live[url];
   const now = Date.now();
+  const type = classify(url, initiatorType);
 
-  if (!rec) {
-    if (Object.keys(st.live).length >= MAX_URLS_PER_TAB) {
-      /* Stop deduplicating on pathological pages rather than growing forever.
-         The hash keeps the key unique; the total still counts. */
-      st.live[`${url}#${now}`] = {
-        bytes,
-        type: classify(url, initiatorType),
-        exact: src === "rt",
-        t: now
-      };
-    } else {
-      st.live[url] = {
-        bytes,
-        type: classify(url, initiatorType),
-        exact: src === "rt",
-        t: now
-      };
-    }
-  } else if (src === "rt" && !rec.exact) {
-    rec.bytes = bytes;
-    rec.exact = true;
-    rec.type = classify(url, initiatorType);
-    rec.t = now;
-  } else if (now - (rec.t || 0) > RECOUNT_AFTER_MS) {
-    rec.bytes += bytes;
-    rec.t = now;
-  } else if (bytes > rec.bytes) {
-    rec.bytes = bytes;
-    rec.t = now;
-  } else {
-    return;
-  }
+  /* Past the cap, a new URL's bytes go into one running entry per type, so a
+     page that polls forever keeps a bounded map and its total still counts. */
+  const key =
+    st.live[url] || Object.keys(st.live).length < MAX_URLS_PER_TAB
+      ? url
+      : `overflow:${type}`;
 
+  const rec = st.live[key];
+  const next =
+    key === url
+      ? mergeEntry(rec, bytes, src === "rt", now)
+      : { bytes: (rec?.bytes || 0) + bytes, exact: false, t: now };
+  if (!next) return;
+
+  /* An exact report carries the real initiatorType; an estimate keeps the
+     type it already had. */
+  next.type = !rec || (src === "rt" && !rec.exact) ? type : rec.type;
+  st.live[key] = next;
   scheduleFlush();
 }
 
 /* --- the page ledger ----------------------------------------------------
    Written when a page is left, because bytes are only knowable then.
 
-   Four numbers, and the difference between them is the whole point:
-
-     visits        every page view, cache-served ones included
-     bytes         the last load that produced a weight — a new visitor's cost
-     bytesTotal    the running sum of every measured weight
-     measuredLoads how many loads produced one
-
-   Per-visit average = bytesTotal ÷ visits. Visits is the denominator on
-   purpose: a cache hit costs nothing on the network in this model, so leaving
-   it out would report the cold-load price as the typical one.
+   The guard at the top is the 8.14.1 fix: recordPage is called from beginView
+   and from tab removal. When a navigation and a tab close happen inside the
+   settle window, both describe the same visit, and the second must not add
+   another.
    ---------------------------------------------------------------------- */
 
-async function recordPage(st) {
-  if (!st.url) return;
+/* Every ledger read-modify-write runs through this chain. Unserialised, closing
+   a window fired one recordPage per tab at once and only the last write
+   survived. */
+let ledgerQueue = Promise.resolve();
+
+function withLedger(fn) {
+  const run = ledgerQueue.then(fn);
+  ledgerQueue = run.catch(() => {});
+  return run;
+}
+
+function recordPage(st) {
+  if (!st.url) return Promise.resolve();
 
   const key = urlKeyOf(st.url);
-  if (!key) return;
+  if (!key) return Promise.resolve();
 
+  const now = Date.now();
+  if (st.lastRecordKey === key && now - (st.lastRecordAt || 0) < VIEW_SETTLE_MS) {
+    return Promise.resolve(); // same visit, second caller
+  }
+
+  /* Snapshot now: the caller resets or deletes st once this returns. */
   const { total, types } = summarise(st.live || {});
   const host = hostOf(st.url) || st.host || "";
   const measuredNow = total > 0;
 
+  st.lastRecordKey = key;
+  st.lastRecordAt = now;
+
+  return withLedger(() => writePage(key, host, total, types, measuredNow, now));
+}
+
+async function writePage(key, host, total, types, measuredNow, now) {
   try {
     const stored = await chrome.storage.local.get(PAGES_KEY);
     const pages = stored[PAGES_KEY] || {};
     const prev = pages[key] || {};
 
-    /* Older records predate the running sum; seed it from the last weight so
-       the average starts from something true rather than from zero. */
+    /* Records written before the running sum existed are seeded from their last
+       weight, so an average starts from something true rather than from zero. */
     const prevBytes = prev.bytes || 0;
     const prevTotal =
       typeof prev.bytesTotal === "number" ? prev.bytesTotal : prevBytes;
@@ -373,20 +332,37 @@ async function recordPage(st) {
       }
     }
 
+    /* Per-day totals, so a "last N days" view sums only those days instead of
+       the page's all-time bytes. Records from before this existed carry none;
+       the dashboard falls back to lastSeen for them. */
+    const days = { ...(prev.days || {}) };
+    const today = dayKey(now);
+    const day = days[today] || { bytes: 0, visits: 0, types: {} };
+    day.visits += 1;
+    if (measuredNow) {
+      day.bytes += total;
+      const dt = { ...day.types };
+      for (const [t, b] of Object.entries(types)) dt[t] = (dt[t] || 0) + b;
+      day.types = dt;
+    }
+    days[today] = day;
+    const dayKeys = Object.keys(days).sort();
+    for (const d of dayKeys.slice(0, Math.max(0, dayKeys.length - MAX_DAYS_PER_PAGE))) {
+      delete days[d];
+    }
+
     pages[key] = {
       url: key,
       host,
-      /* last measured weight — never overwritten by a cache-only load */
       bytes: measuredNow ? total : prevBytes,
       types: measuredNow ? types : prev.types || {},
-      /* the running sum that makes an average possible */
       bytesTotal: prevTotal + (measuredNow ? total : 0),
       measuredLoads: prevLoads + (measuredNow ? 1 : 0),
       typesTotal,
-      /* every view, including the ones that transferred nothing */
       visits: (prev.visits || 0) + 1,
-      firstSeen: prev.firstSeen || Date.now(),
-      lastSeen: Date.now(),
+      days,
+      firstSeen: prev.firstSeen || now,
+      lastSeen: now,
       unmeasured: !measuredNow && prevTotal === 0
     };
 
@@ -422,41 +398,22 @@ async function ledger() {
   }
 }
 
-/* The counts, stated once so no consumer has to guess which it holds.
-   averageBytes is PER VISIT — cumulative weight divided by every view — which
-   is not the same as the mean of each page's last weight. */
-function summariseLedger(pages) {
-  const hosts = new Set();
-  let measuredBytes = 0;
-  let visits = 0;
-  let measured = 0;
-  let unmeasured = 0;
-
-  for (const p of pages || []) {
-    if (p.host) hosts.add(p.host);
-    const v = p.visits || 0;
-    visits += v;
-
-    const cum =
-      typeof p.bytesTotal === "number" ? p.bytesTotal : p.bytes || 0;
-
-    if (cum > 0) {
-      measuredBytes += cum;
-      measured += 1;
-    } else {
-      unmeasured += 1;
-    }
+/* Every open tab with an http(s) URL, and what it has loaded so far. This is
+   what lets the dashboard include pages that have not been left yet. */
+function openPages() {
+  const list = [];
+  for (const t of Object.values(tabs)) {
+    if (!t.url) continue;
+    const host = hostOf(t.url);
+    if (!host) continue; // chrome://, the Web Store, other extensions
+    list.push({
+      url: urlKeyOf(t.url) || t.url,
+      host,
+      path: t.path || pathOf(t.url),
+      bytes: totalOf(t.live || {})
+    });
   }
-
-  return {
-    pages: (pages || []).length,
-    measuredPages: measured,
-    unmeasuredPages: unmeasured,
-    visits: visits,
-    sites: hosts.size,
-    bytesTotal: measuredBytes,
-    averageBytes: visits ? Math.round(measuredBytes / visits) : 0
-  };
+  return list;
 }
 
 /* --- the two halves of the session model --------------------------------
@@ -465,9 +422,12 @@ function summariseLedger(pages) {
    two is what once made a site's count fall when a New Tab took focus.
    ---------------------------------------------------------------------- */
 
+/* Both write only to a session that exists: a tab can finish closing after its
+   window has, and sessionFor would bring that window's session back. */
 function commitBytes(host, bytes, windowId) {
   if (!host || !bytes || windowId == null) return;
-  const s = sessionFor(windowId);
+  const s = sessions[String(windowId)];
+  if (!s) return;
 
   const entry = s.sites[host] || { bytes: 0, visits: 0, updated: 0 };
   entry.bytes += bytes;
@@ -480,7 +440,8 @@ function commitBytes(host, bytes, windowId) {
 
 function openVisit(host, windowId) {
   if (!host || windowId == null) return;
-  const s = sessionFor(windowId);
+  const s = sessions[String(windowId)];
+  if (!s) return;
 
   const entry = s.sites[host] || { bytes: 0, visits: 0, updated: 0 };
   entry.visits += 1;
@@ -491,7 +452,17 @@ function openVisit(host, windowId) {
   flushNow();
 }
 
-async function beginView(tabId, url, windowId) {
+/* THE 8.15.0 FIX LIVES HERE.
+
+   st.url is pre-set by the "loading" handler before beginView ever runs, so on a
+   fresh navigation it already names the page that is about to load. Recording
+   "the page being left" then closed out a page that had not started, which is
+   where the phantom zero-byte visit came from — and every page ended up with two
+   visits, one of them empty.
+
+   So record only when the outgoing page is genuinely different, or has bytes, or
+   the settle window has passed (a reload). A first arrival records nothing. */
+async function beginView(tabId, url, windowId, opts) {
   const st = state(tabId);
   const wid = windowId ?? (await resolveWindowId(tabId));
   if (wid != null) {
@@ -500,11 +471,19 @@ async function beginView(tabId, url, windowId) {
   }
 
   const newHost = hostOf(url);
+  const newKey = urlKeyOf(url);
   const now = Date.now();
 
-  /* Record the page being left whatever it weighed. Gating this on a non-empty
-     byte map is what made light and cached pages vanish from the ledger. */
-  if (st.url) await recordPage(st);
+  const prevKey = st.url ? urlKeyOf(st.url) : "";
+  const sameKey = Boolean(prevKey) && prevKey === newKey;
+  const settled = now - (st.viewStartedAt || 0) >= VIEW_SETTLE_MS;
+  const hasBytes = Boolean(st.live && Object.keys(st.live).length);
+  const keyChanged = Boolean(prevKey) && Boolean(newKey) && prevKey !== newKey;
+
+  /* Record the page being left — but only if there is a page being left. */
+  if (st.url && (keyChanged || hasBytes || settled)) {
+    await recordPage(st);
+  }
 
   if (st.host && st.live && Object.keys(st.live).length) {
     commitBytes(st.host, totalOf(st.live), st.windowId);
@@ -523,9 +502,12 @@ async function beginView(tabId, url, windowId) {
   st.path = pathOf(url);
   st.url = url;
   st.lastRouteAt = now;
+  st.viewStartedAt = now;
   st.live = {};
   st.fromCache = 0;
-  st.cold = false;
+  /* A view begun by tabs.onUpdated is waiting for its document's hello, which
+     must claim it rather than begin (and record) the same page a second time. */
+  st.awaitingDoc = Boolean(opts?.expectDoc);
   scheduleFlush();
 }
 
@@ -534,6 +516,18 @@ async function noteDocument(tabId, docId, url) {
   const st = state(tabId);
   if (st.docId === docId) return;
   st.docId = docId;
+
+  if (
+    st.awaitingDoc &&
+    urlKeyOf(st.url) === urlKeyOf(url) &&
+    Date.now() - (st.viewStartedAt || 0) < AWAIT_DOC_MS
+  ) {
+    st.awaitingDoc = false;
+    st.url = url;
+    scheduleFlush();
+    return;
+  }
+
   await beginView(tabId, url, st.windowId);
 }
 
@@ -571,7 +565,6 @@ async function snapshotFor(tabId) {
 
   return {
     workerVersion: WORKER_VERSION,
-    autoCold: AUTO_COLD,
     host: st.host || "",
     path: st.path || "",
     pageUrl: st.url || "",
@@ -588,7 +581,6 @@ async function snapshotFor(tabId) {
     siteCommittedBytes: sites[st.host]?.bytes || 0,
     siteVisits: sites[st.host]?.visits || 0,
     fromCache: st.fromCache || 0,
-    cold: Boolean(st.cold),
     openTabs: await countOpenTabs(windowId),
     windowId,
     measured: summariseLedger(pages)
@@ -657,10 +649,6 @@ safe("message channel", () => {
         for (const e of msg.entries || []) {
           account(tabId, e.url, e.bytes, "rt", e.initiatorType);
         }
-        if (msg.cacheHits) {
-          const st = state(tabId);
-          st.fromCache = (st.fromCache || 0) + msg.cacheHits;
-        }
       }
       sendResponse({ ok: true });
       return;
@@ -680,26 +668,40 @@ safe("message channel", () => {
       return true;
     }
 
-    /* The chip asks about its own tab. Both names are answered, because
-       content.js has used each across versions and a missing handler is
-       silent — the chip simply sits on "waiting for data…". */
-    if (msg?.type === "snapshot-self" || msg?.type === "live-self") {
+    /* A same-document navigation produces two signals: this one from content.js,
+       and tabs.onUpdated's changeInfo.url. ROUTE_MIN_MS lets exactly one of them
+       commit the view, so the badge and the panel cannot disagree about how many
+       visits happened. */
+    if (msg?.type === "route") {
       (async () => {
         await ready;
         const tabId = sender.tab?.id;
-        if (tabId == null) {
-          sendResponse(null);
+        if (tabId == null || sender.frameId !== 0) {
+          sendResponse({ ok: false });
           return;
         }
-        const snap = await snapshotFor(tabId);
-        sendResponse({
-          host: snap.host,
-          pageBytes: snap.pageBytes,
-          liveBytes: snap.pageBytes,
-          sessionTotalBytes: snap.sessionTotalBytes,
-          requests: Object.keys(tabs[String(tabId)]?.live || {}).length,
-          cold: snap.cold
-        });
+        const st = state(tabId);
+        /* A same-document route has no hello coming. */
+        st.awaitingDoc = false;
+        const now = Date.now();
+        if (now - (st.lastRouteAt || 0) < ROUTE_MIN_MS) {
+          sendResponse({ ok: true, committed: false });
+          return;
+        }
+        await beginView(tabId, msg.url, st.windowId);
+        sendResponse({ ok: true, committed: true });
+      })();
+      return true;
+    }
+
+    /* The chip asks about its own tab: just this page, no ledger read. */
+    if (msg?.type === "live-self") {
+      (async () => {
+        await ready;
+        const st = tabs[String(sender.tab?.id)];
+        sendResponse(
+          st ? { host: st.host || "", pageBytes: totalOf(st.live) } : null
+        );
       })();
       return true;
     }
@@ -715,21 +717,25 @@ safe("message channel", () => {
 
     /* What assessment.html polls.
 
-       `pages` is the ledger; `measured` is the same thing summarised, for any
-       consumer that does not want to count it itself. `openPage` is the tab the
-       request was sent from — the dashboard uses it ONLY to say a page is
-       pending, never to add it to a total, because its bytes are not final. */
+       `pages`    the ledger — pages already left
+       `measured` the same thing summarised, average over measured visits
+       `open`     every open tab with an http(s) URL and what it has loaded so
+                  far. The dashboard adds these and unions the URLs, so an open
+                  page is counted once, not once as open and once as recorded.
+       `openPage` the tab the request came from, used only to say something is
+                  in flight. */
     if (msg?.type === "assessment") {
       (async () => {
         await ready;
         const s = await settings();
         const pages = await ledger();
+        const open = openPages();
 
         let openPage = null;
         const senderTab = sender.tab?.id;
         if (senderTab != null) {
           const st = tabs[String(senderTab)];
-          if (st && st.url) {
+          if (st && st.url && hostOf(st.url)) {
             openPage = {
               host: st.host || hostOf(st.url),
               path: st.path || pathOf(st.url),
@@ -742,6 +748,8 @@ safe("message channel", () => {
           workerVersion: WORKER_VERSION,
           pages: pages,
           measured: summariseLedger(pages),
+          open: open,
+          openBytes: open.reduce((a, p) => a + p.bytes, 0),
           openPage: openPage,
           settings: s
         });
@@ -750,11 +758,10 @@ safe("message channel", () => {
     }
 
     if (msg?.type === "clear-pages") {
-      (async () => {
+      withLedger(async () => {
         await chrome.storage.local.set({ [PAGES_KEY]: {} });
         ledgerCache = { at: 0, pages: [] };
-        sendResponse({ ok: true });
-      })();
+      }).finally(() => sendResponse({ ok: true }));
       return true;
     }
 
@@ -783,6 +790,8 @@ safe("message channel", () => {
           t.live = {};
           t.fromCache = 0;
           t.lastVisitAt = 0;
+          t.lastRecordKey = "";
+          t.lastRecordAt = 0;
         }
 
         /* The tabs still open are still page views in the new session. */
@@ -945,14 +954,18 @@ safe("tab updated", () => {
       const isNewDocument =
         st.docId == null || (newHost && st.host && newHost !== st.host);
 
+      /* Either case may be a cross-document load whose hello is still to come;
+         expectDoc lets that hello claim this view instead of recording it. A
+         same-document route clears the flag when content.js reports it. */
       if (isNewDocument) {
-        await beginView(tabId, newUrl, windowId);
+        await beginView(tabId, newUrl, windowId, { expectDoc: true });
       } else if (newPath && newPath !== st.path) {
         /* Same document, different path: an in-page navigation. A burst of
-           route changes within ROUTE_MIN_MS is one view, not several. */
+           route changes within ROUTE_MIN_MS is one view, not several.
+           content.js sends the same signal; the guard keeps it to one commit. */
         const now = Date.now();
         if (now - (st.lastRouteAt || 0) >= ROUTE_MIN_MS) {
-          await beginView(tabId, newUrl, windowId);
+          await beginView(tabId, newUrl, windowId, { expectDoc: true });
         } else {
           st.path = newPath;
           st.url = newUrl;
@@ -973,9 +986,11 @@ safe("tab updated", () => {
         st.windowId = windowId;
         sessionFor(windowId);
       }
+      /* NOTE: st.url is deliberately NOT pre-set here any more. Writing the
+         incoming URL into the "current page" slot is what made beginView record
+         a page it had not left. host and path are enough for display. */
       if (!st.host) st.host = hostOf(tab?.url || "");
       if (!st.path) st.path = pathOf(tab?.url || "");
-      if (!st.url) st.url = tab?.url || "";
       scheduleFlush();
     }
   });
@@ -999,7 +1014,8 @@ safe("tab removed", () => {
     if (!st) return;
 
     /* Record the visit whatever it weighed — a tab closed on a cached page used
-       to vanish from the ledger entirely. */
+       to vanish from the ledger entirely. recordPage refuses a repeat inside the
+       settle window, so a fast close after a navigation is one visit. */
     await recordPage(st);
     if (st.host && st.live && Object.keys(st.live).length) {
       commitBytes(st.host, totalOf(st.live), st.windowId);
