@@ -275,6 +275,19 @@
       <input type="checkbox" id="readout" />
     </div>
 
+    <div class="setting" title="Or drag the badge on any page">
+      <label for="badge-pos">Badge position</label>
+      <select id="badge-pos">
+        <option value="0.5,0">Top centre</option>
+        <option value="1,0">Top right</option>
+        <option value="1,1">Bottom right</option>
+        <option value="0.5,1">Bottom centre</option>
+        <option value="0,1">Bottom left</option>
+        <option value="0,0">Top left</option>
+        <option value="custom" id="badge-pos-custom" hidden>Where you dragged it</option>
+      </select>
+    </div>
+
     <div class="setting" title="Adds the energy used to make devices and networks (0.106 kWh/GB, at the global grid)">
       <label for="embodied">Include embodied energy</label>
       <input type="checkbox" id="embodied" />

@@ -4,7 +4,7 @@
 
    Loads the built Chrome extension (dist/chrome) into headless Chrome and
    checks it against a local test site whose file sizes are known: what the
-   extension counts, the badge, history consent, an audit, the meeting view, first and returning
+   extension counts, the badge, history consent, an audit, the meeting view, moving the badge, first and returning
    measurement, a budget, and the audit report and panel pages.
 
      sh build.sh chrome && node tools/e2e.js
@@ -159,6 +159,32 @@ const within = (a, b, frac) => b > 0 && Math.abs(a - b) / b <= frac;
       returnByValue: true
     }, pg);
     check("badge is on the page", badge.result.value === true);
+
+    /* Moving the badge: drag it with the mouse, then pick a preset. */
+    const badgeRect = async () => (await cdp.send("Runtime.evaluate", {
+      expression: `(() => { const h = [...document.documentElement.children].find((e) => e.style.zIndex === "2147483647");
+        const r = h.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, vw: document.documentElement.clientWidth, vh: innerHeight }; })()`,
+      returnByValue: true
+    }, pg)).result.value;
+    const mouse = (type, x, y) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 }, pg);
+    let r0 = await badgeRect();
+    check("badge starts at the top centre", Math.abs(r0.x + r0.w / 2 - r0.vw / 2) < 2 && r0.y === 8, `${r0.x},${r0.y}`);
+    const sx = r0.x + 20, sy = r0.y + r0.h / 2;
+    await mouse("mousePressed", sx, sy);
+    for (let i = 1; i <= 5; i++) await mouse("mouseMoved", sx + i * 2000, sy + i * 2000);
+    await mouse("mouseReleased", sx + 10000, sy + 10000);
+    await sleep(300);
+    const saved = await inWorker(`return (await chrome.storage.local.get("badgePos")).badgePos;`);
+    let r1 = await badgeRect();
+    check("dragging moves the badge and saves where", saved?.x === 1 && saved?.y === 1 &&
+      Math.abs(r1.x + r1.w - (r1.vw - 8)) < 2 && Math.abs(r1.y + r1.h - (r1.vh - 8)) < 2,
+      `saved ${JSON.stringify(saved)}, at ${r1.x},${r1.y}`);
+    const collapsed = await inWorker(`return (await chrome.storage.session.get({ collapsedSites: {} })).collapsedSites;`);
+    check("a drag is not a click", !Object.keys(collapsed || {}).length, JSON.stringify(collapsed));
+    await inWorker(`await chrome.storage.local.set({ badgePos: { x: 0, y: 0 } }); await new Promise((r) => setTimeout(r, 200));`);
+    r1 = await badgeRect();
+    check("a preset position applies on open pages", r1.x === 8 && r1.y === 8, `${r1.x},${r1.y}`);
+    await inWorker(`await chrome.storage.local.remove("badgePos");`);
 
     /* 3. Consent: nothing recorded before history is on. */
     await go(`${origin}/page2`);

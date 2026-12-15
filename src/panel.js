@@ -464,6 +464,7 @@ async function loadSettings() {
   const local = await chrome.storage.local.get({
     grid: M.DEFAULT_GRID,
     readout: true,
+    badgePos: null,
     embodied: false,
     history: "off",
     retentionDays: 90
@@ -474,6 +475,7 @@ async function loadSettings() {
 
   $("grid").value = grid;
   $("readout").checked = local.readout !== false;
+  showBadgePos(local.badgePos);
   $("embodied").checked = embodied;
   showHistory(local.history);
   $("retention").value = String(local.retentionDays);
@@ -502,6 +504,20 @@ $("embodied").addEventListener("change", (e) => {
   embodied = e.target.checked;
   save({ embodied });
   render();
+});
+
+/* The badge's position: a preset, or "custom" once dragged elsewhere. */
+function showBadgePos(p) {
+  const v = p ? `${p.x},${p.y}` : "0.5,0";
+  const preset = [...$("badge-pos").options].some((o) => o.value === v);
+  $("badge-pos-custom").hidden = preset;
+  $("badge-pos").value = preset ? v : "custom";
+}
+
+$("badge-pos").addEventListener("change", (e) => {
+  if (e.target.value === "custom") return;
+  const [x, y] = e.target.value.split(",").map(Number);
+  save({ badgePos: { x, y } });
 });
 
 $("readout").addEventListener("change", (e) => {
@@ -550,6 +566,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     $("embodied").checked = embodied;
   }
   if (changes.readout) $("readout").checked = changes.readout.newValue !== false;
+  if (changes.badgePos) showBadgePos(changes.badgePos.newValue);
   if (changes.history) showHistory(changes.history.newValue);
   if (changes.retentionDays) $("retention").value = String(changes.retentionDays.newValue);
   if (changes.grid || changes.embodied) render();

@@ -37,7 +37,7 @@ This history is stored in the browser's local extension storage, on your device 
 
 **First and returning visit.** **Measure caching** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your page history.
 
-**Settings.** Your grid intensity, energy options and history choices, stored locally.
+**Settings.** Your grid intensity, energy options, history choices and where the badge sits, stored locally.
 
 ## Your controls
 

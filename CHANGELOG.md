@@ -6,6 +6,7 @@
 - **Present** opens a full-screen meeting view of a site, from the panel (the page you are on, live) or from an audit report (the whole audit). It shows a grade from A+ to F, each visit as a distance driven, a year of visits as kilometres driven, phones charged and trees absorbing CO₂, up to three causes in plain words, and the change since the previous audit of the same site.
 - Grades are the Sustainable Web Design digital carbon ratings, by page transfer size against the HTTP Archive; equivalents are the US EPA Greenhouse Gas Equivalencies.
 - The side panel leads with the grade and **Present**; the breakdown, this window's sites and settings fold away.
+- **The badge can be moved.** Drag it anywhere, or choose top or bottom, left, centre or right under **Badge position** in Settings. The position applies on every site and keeps its corner or edge when the window is resized.
 - Browsing history, for the assessment of your own browsing, is now off by default with no prompt; turn it on in Settings.
 
 ### Site audits

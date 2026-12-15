@@ -10,7 +10,7 @@ Chrome 116+ and Firefox 140+. Safari is not supported.
 
 ## What you get
 
-A small badge at the top centre of every page:
+A small badge on every page, at the top centre until you move it:
 
 ```
 ● 133.3 mg CO₂e   this page · 1.50 MB   ×
@@ -22,7 +22,7 @@ Press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side
 
 - **This page:** a grade from A+ to F against the web, its CO₂e, size and energy, and a distance driven for scale
 - **Present**, **Start audit** and **Measure caching**
-- Folded away: **What this page is made of** (this site against other domains, anything worth a look, its heaviest files), **This window** (its total and the top five sites), and **Settings** (the badge, embodied energy, grid intensity, browsing history)
+- Folded away: **What this page is made of** (this site against other domains, anything worth a look, its heaviest files), **This window** (its total and the top five sites), and **Settings** (the badge and its position, embodied energy, grid intensity, browsing history)
 - **Audit reports**
 
 **For a client meeting, press Present.** It opens a full-screen page about one site, written for people who don't think in megabytes:
@@ -48,7 +48,7 @@ The report also holds the site's own settings and what follows from them:
 
 Press ⌘⇧A (Ctrl+Shift+A), or **Assessment** under Settings in the panel, for the assessment: every page you have left, averaged per visit (once you turn on browsing history in Settings; it is off by default), filterable by period, with type breakdown and recommendations. It is for your own browsing, not client work. It prints to PDF and downloads as CSV or JSON.
 
-Nothing to click while browsing. If the badge covers a site's own header, the × shrinks it to a dot; click the dot to bring it back.
+Nothing to click while browsing. Drag the badge anywhere, or pick a corner or edge under **Badge position** in the panel's settings; it stays there on every site, whatever the window size. The × shrinks it to a dot on that site; click the dot to bring it back.
 
 ---
 

@@ -210,8 +210,7 @@ function runChip() {
     "all: initial",
     "position: fixed",
     "top: 8px",
-    "left: 50%",
-    "transform: translateX(-50%)",
+    "left: 8px",
     "z-index: 2147483647",
     "pointer-events: none"
   ].join(";");
@@ -249,6 +248,9 @@ function runChip() {
 
       .chip {
         pointer-events: auto;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
         display: inline-flex;
         align-items: center;
         gap: 7px;
@@ -285,8 +287,10 @@ function runChip() {
       }
       .x:hover { color: var(--ink); }
 
+      .chip.dragging { cursor: grabbing; }
       .pill-dot {
         pointer-events: auto;
+        touch-action: none;
         display: none;
         align-items: center;
         justify-content: center;
@@ -308,7 +312,7 @@ function runChip() {
 
     <!-- Not a live region: it updates every 2 s, and announcing each update
          would flood a screen reader. -->
-    <div class="chip" id="chip" role="group" aria-label="Carbon readout">
+    <div class="chip" id="chip" role="group" aria-label="Carbon readout" title="Drag to move. Preset positions are in the side panel's settings.">
       <span class="dot" aria-hidden="true"></span>
       <span class="v" id="v">—</span>
       <span class="u" aria-hidden="true">CO₂e</span>
@@ -330,7 +334,94 @@ function runChip() {
     host.style.display = cfg.enabled ? "block" : "none";
     chip.style.display = cfg.collapsed ? "none" : "inline-flex";
     pillDot.style.display = cfg.collapsed ? "inline-flex" : "none";
+    place();
   }
+
+  /* --- position ----------------------------------------------------------
+     Kept as fractions of the free space, x and y from 0 to 1, so the badge
+     stays in the same corner or edge whatever the window size, and its
+     width can change with the figures without it drifting. Saved for all
+     sites in badgePos; the panel sets the presets. */
+
+  const MARGIN = 8;
+  let pos = { x: 0.5, y: 0 };
+
+  function room() {
+    const el = cfg.collapsed ? pillDot : chip;
+    return {
+      w: Math.max(0, document.documentElement.clientWidth - el.offsetWidth - 2 * MARGIN),
+      h: Math.max(0, window.innerHeight - el.offsetHeight - 2 * MARGIN)
+    };
+  }
+
+  function place() {
+    const r = room();
+    host.style.left = `${Math.round(MARGIN + pos.x * r.w)}px`;
+    host.style.top = `${Math.round(MARGIN + pos.y * r.h)}px`;
+  }
+
+  const clamp01 = (n) => Math.min(1, Math.max(0, Number(n) || 0));
+  function setPos(p) {
+    pos = p && typeof p === "object" ? { x: clamp01(p.x), y: clamp01(p.y) } : { x: 0.5, y: 0 };
+    place();
+  }
+
+  addEventListener("resize", place, { passive: true });
+  /* The figures change the badge's width; keep it anchored where it was put. */
+  new ResizeObserver(() => { if (!drag) place(); }).observe(chip);
+
+  /* Dragging: past 4 px a press becomes a move, and the click it would
+     otherwise make (collapse, expand) is swallowed. */
+  let drag = null;
+  let swallowClick = false;
+
+  function onDown(e) {
+    if (e.button !== 0 || e.target.closest?.(".x")) return;
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, left: host.offsetLeft, top: host.offsetTop, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function onMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.sx;
+    const dy = e.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    chip.classList.add("dragging");
+    const r = room();
+    host.style.left = `${Math.round(Math.min(MARGIN + r.w, Math.max(MARGIN, drag.left + dx)))}px`;
+    host.style.top = `${Math.round(Math.min(MARGIN + r.h, Math.max(MARGIN, drag.top + dy)))}px`;
+  }
+
+  async function onUp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const moved = drag.moved;
+    drag = null;
+    chip.classList.remove("dragging");
+    if (!moved) return;
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 0);
+    const r = room();
+    let x = r.w ? (host.offsetLeft - MARGIN) / r.w : 0.5;
+    const y = r.h ? (host.offsetTop - MARGIN) / r.h : 0;
+    if (Math.abs(x - 0.5) < 0.03) x = 0.5; // easy to put back in the centre
+    setPos({ x, y });
+    try {
+      await chrome.storage.local.set({ badgePos: pos });
+    } catch {
+      // Kept for this page only.
+    }
+  }
+
+  for (const el of [chip, pillDot]) {
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+  }
+  pillDot.addEventListener("click", (e) => {
+    if (swallowClick) e.stopImmediatePropagation();
+  }, true);
 
   /* Session storage is trusted-contexts only unless the worker called
      setAccessLevel. Every access is guarded: a failure costs the per-site
@@ -432,6 +523,7 @@ function runChip() {
   (async () => {
     try {
       const local = await chrome.storage.local.get({
+        badgePos: null,
         readout: true,
         grid: M.DEFAULT_GRID,
         embodied: false
@@ -440,6 +532,7 @@ function runChip() {
       cfg.enabled = local.readout !== false;
       cfg.embodied = Boolean(local.embodied);
       cfg.collapsed = await readCollapsed();
+      pos = local.badgePos ? { x: clamp01(local.badgePos.x), y: clamp01(local.badgePos.y) } : pos;
       applyState();
       tick();
     } catch (e) {
@@ -451,6 +544,7 @@ function runChip() {
     if (area !== "local") return;
     if (changes.grid) cfg.grid = Number(changes.grid.newValue) || M.DEFAULT_GRID;
     if (changes.embodied) cfg.embodied = Boolean(changes.embodied.newValue);
+    if (changes.badgePos) setPos(changes.badgePos.newValue);
     if (changes.readout) {
       cfg.enabled = changes.readout.newValue !== false;
       applyState();
