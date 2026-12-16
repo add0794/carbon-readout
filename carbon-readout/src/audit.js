@@ -76,7 +76,7 @@ async function loadList() {
   const none = !audits.length;
   $("none").hidden = !none;
   $("report").hidden = none;
-  for (const id of ["pick", "compare", "present", "print", "export-csv", "export-json", "delete"]) $(id).disabled = none;
+  for (const id of ["pick", "compare", "present", "print", "export-csv", "export-json", "delete", "site-clear"]) $(id).disabled = none;
   if (none) {
     $("meta").textContent = "No audits recorded.";
     return;
@@ -471,6 +471,15 @@ $("green-check").addEventListener("click", async () => {
   } else {
     $("green-status").textContent = `Could not check: ${res?.error || "no answer"}.`;
   }
+});
+
+$("site-clear").addEventListener("click", async () => {
+  const host = current?.meta?.host;
+  if (!host) return;
+  if (!window.confirm(`Clear the settings for ${host}: budget, page views, visitor mix and green-hosting result?\n\nIts audits stay. This cannot be undone.`)) return;
+  await chrome.storage.local.remove(`site:${host}`);
+  site = {};
+  render();
 });
 
 /* --- export --------------------------------------------------------------- */

@@ -78,19 +78,27 @@ carbon-readout/
 ├── present.html          meeting view
 ├── audit.html            site audit report
 ├── assessment.html       assessment of your own browsing
-└── src/
-    ├── model.js          the carbon maths, grades and equivalents
-    ├── background.js     counts bytes, holds sessions per window, audits
-    ├── content.js        runs in every page, draws the badge
-    ├── panel.js, present.js, audit.js, assessment.js
-    └── grids.js          grid intensity by country and region
+├── src/
+│   ├── model.js          the carbon maths, grades and equivalents
+│   ├── background.js     counts bytes, holds sessions per window, audits
+│   ├── content.js        runs in every page, draws the badge
+│   ├── panel.js, present.js, audit.js, assessment.js
+│   └── grids.js          grid intensity by country and region
+└── test/
+    └── model.test.js     unit tests for model.js; the browser never runs them
 ```
 
 There is no build step and nothing to install: the files run as they are.
 
 **Changing it.** Edit the files in `carbon-readout/` and change `version` in `manifest.json`. With the folder loaded in Chrome, click reload on the extension to try each change.
 
-The project's earlier history in git also holds the build script, tests, command-line journey check and the calibration and CO2.js cross-check tools, last present in commit `a9bf282`.
+**Checking a change.** The unit tests check the carbon maths, grades, equivalents, audits and history rules. From the project folder, with Node 18 or newer and nothing to install:
+
+```bash
+node --test carbon-readout/test/
+```
+
+The project's earlier history in git also holds the build script, the real-browser tests, command-line journey check and the calibration and CO2.js cross-check tools, last present in commit `a9bf282`.
 
 ---
 
@@ -105,6 +113,8 @@ It is an estimate, not a measurement.
 - **Compare, don't total.** Excellent at showing one site is ten times heavier than another; not precise enough to claim what your browsing caused.
 
 ## Privacy
+
+_Last updated: 16 December 2026_
 
 Carbon Readout estimates the carbon footprint of the pages you load from the amount of data they transfer. This is what it reads, what it keeps, and where that goes.
 
@@ -135,7 +145,7 @@ This history is stored in the browser's local extension storage, on your device 
 
 **Site audits (only when you start one).** When you press **Start audit** in the side panel, the extension records the pages of that one site you visit until you press **Stop audit**: each page's address, its size, and its heaviest files with their addresses and sizes. Audits are stored locally, ignore the browsing-history setting because starting one is an explicit choice, and are kept until you delete them in the audit report.
 
-**Site settings (only for sites you audit or present).** A page-weight budget, monthly page views, where visitors are, and the green-hosting result, entered in the audit report (monthly visits also in the meeting view). Stored locally until you remove the extension: deleting an audit does not delete its site's settings.
+**Site settings (only for sites you audit or present).** A page-weight budget, monthly page views, where visitors are, and the green-hosting result, entered in the audit report (monthly visits also in the meeting view). Stored locally until you press **Clear this site's settings** in an audit report of that site, or remove the extension. Deleting an audit does not clear them.
 
 **First and returning visit.** **Measure caching** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your browsing history.
 
@@ -153,6 +163,7 @@ In the side panel (⌘⇧E or Ctrl+Shift+E), under **Settings**:
 Elsewhere:
 
 - **Start audit / Stop audit,** at the top of the panel, records one site's pages. **Delete audit** in the audit report removes an audit.
+- **Clear this site's settings,** in an audit report, removes that site's budget, page views, visitor mix and green-hosting result.
 
 Removing the extension deletes everything it stored.
 
@@ -175,11 +186,13 @@ The assessment and the audit report can download your figures as CSV or JSON. Th
 
 ### Changes and contact
 
-Changes to this policy are made in this section. Questions: open an issue at <https://github.com/add0794/carbon-readout/issues>.
+Changes to this policy are made in this section, with a new date at its top. Questions: open an issue at <https://github.com/add0794/carbon-readout/issues>.
 
 ---
 
 The method, the constants, their sources and the assumptions are set out in full in **[METHODOLOGY.md](METHODOLOGY.md)**.
+
+What changed in each version is described in the project's [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr). Earlier versions are tagged: `v8.14.0`, `v8.17.0`.
 
 ---
 
