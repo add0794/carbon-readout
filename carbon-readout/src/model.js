@@ -361,8 +361,9 @@
       var u = new URL(url);
       var last = u.pathname.split("/").filter(Boolean).pop();
       var name = last ? decodeURIComponent(last) : u.hostname;
-      /* Hashed bundle names say nothing aloud: name the host instead. */
-      return name.length > 40 ? "a file from " + u.hostname : name;
+      /* Hashed bundle names, and names with no extension such as "js", say
+         nothing aloud: name the host instead. */
+      return name.length > 40 || name.indexOf(".") < 1 ? "a file from " + u.hostname.replace(/^www\./, "") : name;
     } catch (e) {
       return url;
     }
@@ -724,6 +725,7 @@
     equivalents: equivalents,
     formatDistance: formatDistance,
     causes: causes,
+    fileLabel: fileLabel,
     compareAudits: compareAudits,
     weightedGrid: weightedGrid,
     budgetStatus: budgetStatus,

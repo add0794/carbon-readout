@@ -245,3 +245,10 @@ test("audience mix, budgets and a year of visits", () => {
   near(y.high, M.co2(1.2e6, 458, false) * 12000);
   assert.equal(M.annualEstimate(1e6, 0), null);
 });
+
+test("file labels: readable names, otherwise the host", () => {
+  assert.equal(M.fileLabel("https://e.com/img/hero.jpg?w=2"), "hero.jpg");
+  assert.equal(M.fileLabel("https://www.google.com/js"), "a file from google.com");
+  assert.equal(M.fileLabel("https://cdn.e.com/" + "a".repeat(41) + ".js"), "a file from cdn.e.com");
+  assert.equal(M.fileLabel("https://e.com/"), "e.com");
+});

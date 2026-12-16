@@ -141,7 +141,7 @@ CO₂e (grams) = kilowatt-hours × grid intensity
 
 Grid intensity defaults to **458 gCO₂e/kWh**, the 2025 world average in Ember's [Global Electricity Review 2026](https://ember-energy.org/latest-insights/global-electricity-review-2026/electricity-demand-and-supply-trends/) (CO₂-equivalent). The Sustainable Web Design Model's own page still uses 494 gCO₂e/kWh, Ember's 2022 figure; Ember reported 473 for 2024. Tools that keep 494 read about 8% higher than this one for the same bytes. The IEA's 2025 figure, 435 gCO₂/kWh, is lower because it counts CO₂ alone.
 
-The panel's grid field replaces it with a regional or national figure for **operational** energy. Embodied energy stays at the world average whatever the field says: hardware is manufactured elsewhere, and the model recommends the global figure for it. Some reference values:
+The panel's **Where you are** setting replaces it with a regional or national figure (Ember annual averages via CO2.js, the same list as an audit's audience mix), or a number of your own, for **operational** energy. Embodied energy stays at the world average whatever the field says: hardware is manufactured elsewhere, and the model recommends the global figure for it. Some reference values:
 
 | Region | Approximate intensity |
 |---|---|
@@ -253,7 +253,7 @@ grams CO₂e = (bytes ÷ 1,000,000,000) × 0.194 × grid intensity
 
 Add 0.106 × 458 (the global grid, whatever your own) for the embodied-inclusive figure. For a verified green host, use 0.139 in place of 0.194.
 
-The panel's **Bytes** row gives the size the extension used, so any reported number can be checked against this formula directly. If the two disagree, one of the settings — grid intensity or the embodied switch — was changed after the figure was rendered.
+The panel shows the size the extension used under the page's figure, so any reported number can be checked against this formula directly. If the two disagree, one of the settings — grid intensity or the embodied switch — was changed after the figure was rendered.
 
 ---
 

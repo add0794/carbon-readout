@@ -130,7 +130,7 @@ async function render() {
 function paint(snap) {
   renderVersions(snap.workerVersion);
 
-  $("open-tabs").textContent = plural(snap.openTabs ?? 0, "tab");
+  $("open-tabs").textContent = `${plural(snap.openTabs ?? 0, "tab")} open`;
 
   $("site").textContent = snap.host || "Not a trackable page";
   $("path").textContent = snap.path || "—";
@@ -162,10 +162,17 @@ function paint(snap) {
       " (Sustainable Web Design rating, by page weight)"
     : "No grade until the page has loaded";
   setBig("page-co2", pageG);
-  $("page-sub").textContent = snap.host ? `${formatBytes(pageBytes)} · ${formatWh(pageBytes)}` : "Not a web page";
-  $("page-equiv").textContent = pageBytes
-    ? `≈ driving ${M.formatDistance(M.equivalents(pageG).metresDriven)}`
+  /* The figure takes the grade's colour, as the badge does. */
+  const band = !r ? "" : r.lighterThan >= 80 ? "" : r.lighterThan >= 60 ? "mid" : "low";
+  $("page-co2").closest(".hero").classList.toggle("mid", band === "mid");
+  $("page-co2").closest(".hero").classList.toggle("low", band === "low");
+  $("page-rank").textContent = r
+    ? (r.lighterThan ? `Lighter than ${r.lighterThan}% of web pages` : "Heavier than half of web pages")
+    : snap.host ? "Measuring…" : "Not a web page";
+  $("page-sub").textContent = pageBytes
+    ? `${formatBytes(pageBytes)} · each visit ≈ driving ${M.formatDistance(M.equivalents(pageG).metresDriven)}`
     : "";
+  $("page-sub").title = pageBytes ? `Energy: ${formatWh(pageBytes)} a visit (${M.formula(grid, embodied)})` : "";
   $("present").disabled = !snap.host;
 
   $("session-line").textContent = `${formatCO2(sessionG)} · ${formatBytes(sessionBytes)}`;
@@ -260,7 +267,11 @@ function paint(snap) {
   const avgReady = Boolean(m.averageReady);
 
   /* One line; the arithmetic is in the tooltip and in the assessment. */
-  $("assess-row").hidden = !m.pages && historyMode !== "pages" && historyMode !== "sites";
+  /* Retention, the assessment and Clear history show once history is on or
+     something is recorded: with neither, there is nothing to act on. */
+  $("history-tools").hidden = !m.pages && historyMode !== "pages" && historyMode !== "sites";
+  $("retention-row").hidden = historyMode !== "pages" && historyMode !== "sites";
+  $("clear-pages").disabled = !m.pages;
   $("m-summary").textContent = !m.pages
     ? "No pages recorded yet"
     : `${plural(m.pages, "page")}` +
@@ -276,16 +287,6 @@ function paint(snap) {
 
 /* --- what this page is made of ------------------------------------------ */
 
-function fileName(url) {
-  try {
-    const u = new URL(url);
-    const last = u.pathname.split("/").filter(Boolean).pop();
-    return last ? decodeURIComponent(last) : u.hostname;
-  } catch {
-    return url;
-  }
-}
-
 function paintBreakdown(b, budgetBytes) {
   const list = $("files");
   list.textContent = "";
@@ -295,11 +296,23 @@ function paintBreakdown(b, budgetBytes) {
 
   const pct = (n) => Math.round((n / b.total) * 100);
   $("split-own").style.width = `${pct(b.sameSiteBytes)}%`;
-  $("split").textContent = `This site ${pct(b.sameSiteBytes)}% · other domains ${pct(b.otherDomainBytes)}%`;
-  $("split").title = b.otherDomains.length
-    ? "Largest other domains: " +
-      b.otherDomains.map((d) => `${d.host} ${formatBytes(d.bytes)}`).join(", ")
-    : "Everything came from this site.";
+  /* Name the largest other domains: a site's own second domain (bbci.co.uk
+     for bbc.com) counts as "other", and only its name shows that. */
+  $("split").textContent = `This site ${pct(b.sameSiteBytes)}% · other domains ${pct(b.otherDomainBytes)}%` +
+    (b.otherDomains.length ? ", mostly:" : "");
+  const domains = $("domains");
+  domains.textContent = "";
+  for (const d of b.otherDomains.slice(0, 3)) {
+    const li = document.createElement("li");
+    const h = document.createElement("span");
+    h.className = "f other";
+    h.textContent = d.host;
+    const size = document.createElement("span");
+    size.textContent = formatBytes(d.bytes);
+    li.append(h, size);
+    domains.append(li);
+  }
+  $("split").title = "Other domains are analytics, ads, embeds and CDNs, and may include the site's own second domain.";
 
   const notes = [];
   const budget = M.budgetStatus(b.total, budgetBytes);
@@ -316,8 +329,15 @@ function paintBreakdown(b, budgetBytes) {
     const li = document.createElement("li");
     const name = document.createElement("span");
     name.className = "f" + (f.sameSite ? "" : " other");
-    name.textContent = fileName(f.url);
+    name.textContent = M.fileLabel(f.url);
     name.title = f.url + (f.sameSite ? "" : " (another domain)");
+    const host = M.hostOf(f.url);
+    if (host && !name.textContent.startsWith("a file from")) {
+      const where = document.createElement("span");
+      where.className = "where";
+      where.textContent = host;
+      name.append(where);
+    }
     const size = document.createElement("span");
     size.textContent = formatBytes(f.bytes);
     li.append(name, size);
@@ -410,8 +430,8 @@ function openAuditReport(id) {
 $("reset").addEventListener("click", async () => {
   if (
     !window.confirm(
-      "Reset this window's session totals?\n\n" +
-        "Pages already recorded in the ledger stay."
+      "Reset this window's totals to zero?\n\n" +
+        "Your browsing history and audits stay."
     )
   ) {
     return;
@@ -420,9 +440,6 @@ $("reset").addEventListener("click", async () => {
   const tabId = await activeTabId();
   try {
     await chrome.runtime.sendMessage({ type: "reset-session", tabId });
-  } catch {}
-  try {
-    await chrome.storage.session.remove("collapsedSites");
   } catch {}
   render();
 });
@@ -447,8 +464,8 @@ $("clear-pages").addEventListener("click", async () => {
 
   if (
     !window.confirm(
-      `Delete the ledger for ${plural(pages, "recorded page")}?\n\n` +
-        "This cannot be undone. Session totals and open tabs stay."
+      `Delete your browsing history (${plural(pages, "page")})?\n\n` +
+        "This cannot be undone. Audits and this window's totals stay."
     )
   ) {
     return;
@@ -473,9 +490,8 @@ async function loadSettings() {
   grid = Number(local.grid) || M.DEFAULT_GRID;
   embodied = Boolean(local.embodied);
 
-  $("grid").value = grid;
-  $("readout").checked = local.readout !== false;
-  showBadgePos(local.badgePos);
+  showGrid();
+  showBadgePos(local.badgePos, local.readout !== false);
   $("embodied").checked = embodied;
   showHistory(local.history);
   $("retention").value = String(local.retentionDays);
@@ -485,9 +501,40 @@ async function loadSettings() {
    versions, is off too. */
 function showHistory(history) {
   historyMode = history;
+  if (history === "pages" || history === "sites") $("history-tools").hidden = false;
   $("retention-row").hidden = history !== "pages" && history !== "sites";
   $("history").value = history === "unset" ? "off" : history;
 }
+
+/* Where you are: the world average, a country or region, or a number of
+   your own. The grid number is what is stored; the list shows whichever
+   entry has it. */
+const GRIDS = globalThis.CR_GRIDS?.data || {};
+(() => {
+  const sel = $("grid-area");
+  const add = (value, text) => sel.append(new Option(text, value));
+  add(String(M.DEFAULT_GRID), `World average, 2025 (${M.DEFAULT_GRID})`);
+  Object.values(GRIDS)
+    .filter((a) => a.name !== "World")
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .forEach((a) => add(String(a.g), `${a.name} (${a.g})`));
+  add("custom", "A number of your own…");
+})();
+
+function showGrid() {
+  $("grid").value = grid;
+  const match = [...$("grid-area").options].find((o) => o.value === String(grid));
+  $("grid-area").value = match ? match.value : "custom";
+  $("grid-row").hidden = Boolean(match);
+}
+
+$("grid-area").addEventListener("change", (e) => {
+  if (e.target.value === "custom") { $("grid-row").hidden = false; $("grid").focus(); return; }
+  grid = Number(e.target.value);
+  save({ grid });
+  showGrid();
+  render();
+});
 
 function save(patch) {
   chrome.runtime.sendMessage({ type: "save-settings", settings: patch });
@@ -498,6 +545,7 @@ $("grid").addEventListener("change", (e) => {
   e.target.value = grid;
   save({ grid });
   render();
+  if ($("grid-area").value !== "custom") showGrid();
 });
 
 $("embodied").addEventListener("change", (e) => {
@@ -507,21 +555,23 @@ $("embodied").addEventListener("change", (e) => {
 });
 
 /* The badge's position: a preset, or "custom" once dragged elsewhere. */
-function showBadgePos(p) {
+/* One list for the badge: a position, where it was dragged, or Hidden
+   (stored as readout: false, so the position is kept for when it returns). */
+let badgePos = null, badgeShown = true;
+function showBadgePos(p = badgePos, shown = badgeShown) {
+  badgePos = p; badgeShown = shown;
   const v = p ? `${p.x},${p.y}` : "1,1";
   const preset = [...$("badge-pos").options].some((o) => o.value === v);
   $("badge-pos-custom").hidden = preset;
-  $("badge-pos").value = preset ? v : "custom";
+  $("badge-pos").value = !shown ? "hidden" : preset ? v : "custom";
 }
 
 $("badge-pos").addEventListener("change", (e) => {
-  if (e.target.value === "custom") return;
-  const [x, y] = e.target.value.split(",").map(Number);
-  save({ badgePos: { x, y } });
-});
-
-$("readout").addEventListener("change", (e) => {
-  save({ readout: e.target.checked });
+  const v = e.target.value;
+  if (v === "hidden") { save({ readout: false }); return; }
+  if (v === "custom") { save({ readout: true }); return; }
+  const [x, y] = v.split(",").map(Number);
+  save({ readout: true, badgePos: { x, y } });
 });
 
 
@@ -559,14 +609,16 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.grid) {
     grid = Number(changes.grid.newValue) || M.DEFAULT_GRID;
-    $("grid").value = grid;
+    showGrid();
   }
   if (changes.embodied) {
     embodied = Boolean(changes.embodied.newValue);
     $("embodied").checked = embodied;
   }
-  if (changes.readout) $("readout").checked = changes.readout.newValue !== false;
-  if (changes.badgePos) showBadgePos(changes.badgePos.newValue);
+  if (changes.readout || changes.badgePos) {
+    showBadgePos(changes.badgePos ? changes.badgePos.newValue : badgePos,
+      changes.readout ? changes.readout.newValue !== false : badgeShown);
+  }
   if (changes.history) showHistory(changes.history.newValue);
   if (changes.retentionDays) $("retention").value = String(changes.retentionDays.newValue);
   if (changes.grid || changes.embodied) render();

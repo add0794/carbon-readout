@@ -2,7 +2,7 @@
 
 A free extension that shows roughly how much carbon dioxide the web page you are looking at has used.
 
-![badge](https://img.shields.io/badge/version-8.18.0-5ed18f)
+![badge](https://img.shields.io/badge/version-8.19.0-5ed18f)
 
 Chrome 116+ and Firefox 140+. Safari is not supported.
 
@@ -20,9 +20,9 @@ Left to right: this page's grade from A+ to F, the 133.3 milligrams of CO₂e it
 
 Click the badge, press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side panel. In Firefox, which opens its sidebar only from the extension's own controls, clicking the badge shows the shortcut instead. The side panel has:
 
-- **This page:** a grade from A+ to F against the web, its CO₂e, size and energy, and a distance driven for scale
+- **This page:** a grade from A+ to F and what it means ("heavier than half of web pages"), its CO₂e in the grade's colour, its size, and each visit as a distance driven; the energy is in the hover text
 - **Present**, **Start audit** and **Measure caching**
-- Folded away: **What this page is made of** (this site against other domains, anything worth a look, its heaviest files), **This window** (its total and the top five sites), and **Settings** (the badge and its position, embodied energy, grid intensity, browsing history)
+- Folded away: **What this page is made of** (this site against other domains, the three largest other domains, anything worth a look, its heaviest files with where each comes from), **This window** (its total, the top five sites, and **Reset**), and **Settings**, in three groups: **Badge** (where it sits, or Hidden), **Calculation** (where you are, by country or region, and whether to include making the equipment) and **Your browsing history**
 - **Audit reports**
 
 **For a client meeting, press Present.** It opens a full-screen page about one site, written for people who don't think in megabytes:
@@ -48,7 +48,7 @@ The report also holds the site's own settings and what follows from them:
 
 Press ⌘⇧A (Ctrl+Shift+A), or **Assessment** under Settings in the panel, for the assessment: every page you have left, averaged per visit (once you turn on browsing history in Settings; it is off by default), filterable by period, with type breakdown and recommendations. It is for your own browsing, not client work. It prints to PDF and downloads as CSV or JSON.
 
-Drag the badge anywhere, or pick a corner or edge under **Badge position** in the panel's settings; it stays there on every site, whatever the window size. The × shrinks it to a dot on that site; click the dot to bring it back.
+Drag the badge anywhere, or pick a corner or edge under **Badge** in the panel's settings; it stays there on every site, whatever the window size. The × shrinks it to a dot on that site; click the dot to bring it back.
 
 ---
 
@@ -149,16 +149,19 @@ This history is stored in the browser's local extension storage, on your device 
 
 **First and returning visit.** **Measure caching** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your browsing history.
 
-**Settings.** Your grid intensity, energy options, history choices and where the badge sits, stored locally.
+**Settings.** Where you are (or your own grid figure), whether to include making the equipment, history choices, and where the badge sits or whether it is hidden, stored locally.
 
 ### Your controls
 
-In the side panel (⌘⇧E or Ctrl+Shift+E), under **Settings**:
+In the side panel (⌘⇧E or Ctrl+Shift+E), under **Settings → Your browsing history**:
 
-- **Browsing history:** Off (the default), Full addresses, or Sites only.
-- **Delete history after:** 30 days, 90 days (the default), 1 year, or never. Shown once browsing history is on.
+- **Keep:** Off (the default), Full addresses, or Sites only.
+- **Delete history after:** 30 days, 90 days (the default), 1 year, or never.
 - **Clear history:** deletes the browsing history immediately.
-- **Reset this window:** clears this window's totals.
+
+The last two, and the assessment, appear once browsing history is on or something is recorded.
+
+Under **This window**, **Reset** clears this window's totals.
 
 Elsewhere:
 
@@ -192,7 +195,7 @@ Changes to this policy are made in this section, with a new date at its top. Que
 
 The method, the constants, their sources and the assumptions are set out in full in **[METHODOLOGY.md](METHODOLOGY.md)**.
 
-What changed in each version is described in the project's [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr). Earlier versions are tagged: `v8.14.0`, `v8.17.0`.
+What changed in each version is described in the project's [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr). Earlier versions are tagged: `v8.14.0`, `v8.17.0`, `v8.18.0`.
 
 ---
 
