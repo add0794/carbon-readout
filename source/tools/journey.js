@@ -6,8 +6,8 @@
    and CO₂e with the extension's own model (src/model.js), so a deploy can be
    checked against a budget. No dependencies: Node 18+ and Chrome or Chromium.
 
-     node tools/journey.js https://example.com/ https://example.com/about
-     node tools/journey.js --journey journey.json [--json] [--returning]
+     node source/tools/journey.js https://example.com/ https://example.com/about
+     node source/tools/journey.js --journey journey.json [--json] [--returning]
 
    journey.json:
      { "name": "Checkout", "budgetKB": 1000, "grid": 458, "embodied": false,
@@ -34,7 +34,7 @@ const PAGE_MAX_MS = 60000;
 
 function usage(msg) {
   if (msg) console.error(msg);
-  console.error("usage: node tools/journey.js [--journey file.json] [--json] [--returning] [--budget KB] [url ...]");
+  console.error("usage: node source/tools/journey.js [--journey file.json] [--json] [--returning] [--budget KB] [url ...]");
   process.exit(2);
 }
 

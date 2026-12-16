@@ -1,30 +1,31 @@
 #!/bin/sh
-# Usage: sh build.sh chrome|firefox [--watch]
-#        sh build.sh zip
+# Usage: sh source/build.sh zip
+#        sh source/build.sh chrome|firefox [--watch]
 # Builds dist/<browser>/ with manifest.<browser>.json copied in as manifest.json,
 # the only name either browser reads. Refuses to build if versions disagree.
-# zip builds both and packs each into dist/carbon-readout-<browser>-<version>.zip
-# with install steps inside, ready to send to someone.
+# zip builds both and packs each into carbon-readout-<browser>.zip at the top
+# of the project, with install steps inside, ready to send to someone.
+# Works from any folder: paths are relative to this script.
 # --watch rebuilds whenever a source file changes (checks once a second);
 # stop it with Ctrl+C. The browser still needs a reload to pick it up.
+cd "$(dirname "$0")" || exit 1
 b="$1"
 if [ "$b" = "zip" ]; then
   set -e
   for b in chrome firefox; do
-    sh "$0" "$b"
-    v=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "manifest.$b.json" | head -n 1)
-    out="carbon-readout-$b-$v.zip"
+    sh ./build.sh "$b"
+    out="carbon-readout-$b.zip"
     cp "tools/install/$b.txt" "dist/$b/INSTALL.txt"
     cp PRIVACY.md "dist/$b/PRIVACY.md"
-    rm -f "dist/$out"
+    rm -f "../$out"
     # Files at the top of the zip: Firefox loads the zip as it is, and
     # unzipping for Chrome makes a folder named after it.
-    (cd "dist/$b" && zip -qrX "../$out" . -x '.*')
-    echo "packed dist/$out"
+    (cd "dist/$b" && zip -qrX "../../../$out" . -x '.*')
+    echo "packed $out"
   done
   exit
 fi
-[ -f "manifest.$b.json" ] || { echo "usage: sh build.sh chrome|firefox [--watch] | zip" >&2; exit 1; }
+[ -f "manifest.$b.json" ] || { echo "usage: sh source/build.sh zip | chrome|firefox [--watch]" >&2; exit 1; }
 
 SOURCES="src panel.html assessment.html audit.html present.html manifest.chrome.json manifest.firefox.json"
 
@@ -48,7 +49,7 @@ build() (
   mkdir -p "dist/$b"
   cp -R src panel.html assessment.html audit.html present.html "dist/$b/"
   cp "manifest.$b.json" "dist/$b/manifest.json"
-  echo "built dist/$b ($v) at $(date +%H:%M:%S)"
+  echo "built source/dist/$b ($v) at $(date +%H:%M:%S)"
 )
 
 if [ "$2" != "--watch" ]; then

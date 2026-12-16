@@ -12,7 +12,7 @@
    does. DevTools counts a request when it finishes, so a video still
    streaming at the end is in the extension's figure and not in DevTools'.
 
-     sh build.sh chrome && node tools/calibrate.js [--json] [url ...]
+     sh source/build.sh chrome && node source/tools/calibrate.js [--json] [url ...]
 
    With no URLs, a fixed list of public sites is used. Sites change daily, so
    the result is a snapshot: what it measures is the extension's counting

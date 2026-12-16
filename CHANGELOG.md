@@ -22,10 +22,11 @@
 - **Check green hosting** asks the Green Web Foundation about the audited site's host, on request only; a verified green host drops data-centre operational emissions, as SWD v4 and CO2.js specify. Firefox declares this as optional data collection and asks first.
 
 ### Tools
-- `sh build.sh zip` packs each browser's build into a zip to send, with plain install steps and the privacy policy inside. Carbon Readout is not listed on either store; each person loads it themselves.
+- `sh source/build.sh zip` packs each browser's build into `carbon-readout-chrome.zip` and `carbon-readout-firefox.zip` at the top of the project, with plain install steps and the privacy policy inside. Carbon Readout is not listed on either store; each person loads it themselves.
+- **Layout:** the top of the project holds only the readme, licence, changelog, methodology and the two zips; the code, manifests, build script, tests, tools and privacy policy are in `source/`, and unpacked builds in `source/dist/`.
 - `tools/journey.js`: loads a journey of pages in headless Chrome and reports weight and CO₂e with the extension's own model; exits 1 over budget, for deploy pipelines.
 - `tools/e2e.js`: loads the built extension in headless Chrome against a local test site of known sizes and checks counting, the badge, consent, audits, measurement, budgets and the extension pages.
-- `tools/e2e-firefox.js`: the same checks in headless Firefox, as a temporary add-on over WebDriver BiDi. 17 of 17 pass in Firefox 162, with byte counts within 0.1% of Firefox's own network log. `tools/site.js` is the test site both share.
+- `tools/e2e-firefox.js`: the same checks in headless Firefox, as a temporary add-on over WebDriver BiDi. 17 of 17 pass in Firefox 162, with byte counts within 0.1% of Firefox's own network log. `source/tools/site.js` is the test site both share.
 - `tools/calibrate.js`: compares the extension's byte counts with Chrome DevTools on public sites. Median 100.3% across 20 sites.
 - `tools/crosscheck.js`: compares the carbon arithmetic with CO2.js 0.19.0; 120 of 120 checks agree.
 

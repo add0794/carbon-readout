@@ -2,12 +2,12 @@
 /* ============================================================================
    e2e.js — Carbon Readout
 
-   Loads the built Chrome extension (dist/chrome) into headless Chrome and
+   Loads the built Chrome extension (source/dist/chrome) into headless Chrome and
    checks it against a local test site whose file sizes are known: what the
    extension counts, the badge, history consent, an audit, the meeting view, moving the badge, first and returning
    measurement, a budget, and the audit report and panel pages.
 
-     sh build.sh chrome && node tools/e2e.js
+     sh source/build.sh chrome && node source/tools/e2e.js
 
    Needs Chrome 137+ (Extensions.loadUnpacked over the DevTools pipe). The
    test site serves on 127.0.0.1; "localhost" stands in for another domain.

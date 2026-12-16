@@ -57,17 +57,17 @@ Nothing to click while browsing. Drag the badge anywhere, or pick a corner or ed
 Carbon Readout is not on the Chrome Web Store or Mozilla's add-on store: each person loads it into their own browser. To make the files to send:
 
 ```bash
-sh build.sh zip
+sh source/build.sh zip
 ```
 
-This writes `dist/carbon-readout-chrome-<version>.zip` and `dist/carbon-readout-firefox-<version>.zip`. Each holds the extension, `INSTALL.txt` with the steps below in plain terms, and `PRIVACY.md`. Send the one for their browser:
+This writes `carbon-readout-chrome.zip` and `carbon-readout-firefox.zip` at the top of the project, replacing the previous pair. Each holds the extension, `INSTALL.txt` with the steps below in plain terms, and `PRIVACY.md`. Send the one for their browser:
 
 - **Chrome, Edge, Brave:** they unzip it, keep the folder somewhere it will stay, and choose **Load unpacked** in `chrome://extensions` with **Developer mode** on. It stays installed.
 - **Firefox:** they choose **Load Temporary Add-on…** in `about:debugging` and pick the zip itself. Firefox removes it on restart, so they load it again each time.
 
 There are no automatic updates: send the new zip, and they replace the folder and click reload (Chrome) or load the new zip (Firefox).
 
-Keeping it installed in Firefox would need it signed by Mozilla, which can be done without a public listing but needs an add-on ID in `manifest.firefox.json`.
+Keeping it installed in Firefox would need it signed by Mozilla, which can be done without a public listing but needs an add-on ID in `source/manifest.firefox.json`.
 
 ---
 
@@ -75,12 +75,12 @@ Keeping it installed in Firefox would need it signed by Mozilla, which can be do
 
 You will need Chrome 116 or newer. These steps build from the code; someone with a zip follows its `INSTALL.txt`.
 
-1. `sh build.sh chrome` — builds `dist/chrome/`, with `manifest.chrome.json` copied in as `manifest.json`
+1. `sh source/build.sh chrome` — builds `source/dist/chrome/`, with `manifest.chrome.json` copied in as `manifest.json`
 2. Open `chrome://extensions` and switch on **Developer mode**
-3. Click **Load unpacked** and choose the **`dist/chrome`** folder
+3. Click **Load unpacked** and choose the **`source/dist/chrome`** folder
 4. Open any site. The badge appears within a second
 
-`dist/chrome/` is a copy, so rebuild after any change and click the reload icon on the extension's card. `sh build.sh chrome --watch` rebuilds automatically on every save until you press Ctrl+C; you still click reload.
+`source/dist/chrome/` is a copy, so rebuild after any change and click the reload icon on the extension's card. `sh source/build.sh chrome --watch` rebuilds automatically on every save until you press Ctrl+C; you still click reload.
 
 Chrome asks once for permission to read data on websites. That permission is what lets it measure how much a page downloads.
 
@@ -92,11 +92,11 @@ The dialog accepts a folder, not a file — every file is greyed out until you g
 
 You will need Firefox 140 or newer. These steps build from the code; someone with a zip follows its `INSTALL.txt`.
 
-1. `sh build.sh firefox` — builds `dist/firefox/`, with `manifest.firefox.json` copied in as `manifest.json`
+1. `sh source/build.sh firefox` — builds `source/dist/firefox/`, with `manifest.firefox.json` copied in as `manifest.json`
 2. Open `about:debugging` → **This Firefox** → **Load Temporary Add-on…**
-3. Select `dist/firefox/manifest.json`
+3. Select `source/dist/firefox/manifest.json`
 
-`dist/firefox/` is a copy, so rebuild after any change and click **Reload** in `about:debugging`. `sh build.sh firefox --watch` rebuilds automatically on every save until you press Ctrl+C.
+`source/dist/firefox/` is a copy, so rebuild after any change and click **Reload** in `about:debugging`. `sh source/build.sh firefox --watch` rebuilds automatically on every save until you press Ctrl+C.
 
 The panel opens on the **left** in Firefox.
 
@@ -110,47 +110,51 @@ Two limits: a temporary add-on disappears when Firefox restarts, and the panel o
 
 ```
 carbon-readout/
-├── src/
-│   ├── model.js          the carbon maths and the average rule
-│   ├── background.js     counts bytes, holds sessions per window
-│   ├── content.js        runs in every page, draws the badge
-│   ├── panel.js          side panel logic
-│   ├── assessment.js     assessment dashboard logic
-│   ├── audit.js          site audit report logic
-│   └── grids.js          grid intensity by country and region, for audience mixes
-├── test/model.test.js    node --test test/
-├── tools/
-│   ├── journey.js        command line: load a journey in headless Chrome, check a budget
-│   ├── e2e.js            loads the built extension in headless Chrome and tests it
-│   ├── e2e-firefox.js    the same checks in headless Firefox
-│   ├── site.js           the local test site both use
-│   ├── calibrate.js      compares the extension's byte counts with Chrome DevTools
-│   ├── crosscheck.js     compares the carbon maths with CO2.js
-│   ├── install/          the INSTALL.txt put in each zip, one per browser
-│   └── cdp.js            shared: drives Chrome over the DevTools protocol
-├── panel.html
-├── assessment.html
-├── audit.html            site audit report
-├── manifest.chrome.json
-├── manifest.firefox.json
-├── build.sh              copies one browser's build into dist/<browser>/; --watch rebuilds on save; zip packs both to send
-├── METHODOLOGY.md        how the number is calculated
+├── readme.md
+├── LICENSE                   Apache 2.0
 ├── CHANGELOG.md
-├── PRIVACY.md            privacy policy (shipped in each zip)
-├── LICENSE               Apache 2.0
-└── readme.md
+├── METHODOLOGY.md            how the number is calculated
+├── carbon-readout-chrome.zip     ready to send (made by the build, not kept in git)
+├── carbon-readout-firefox.zip
+└── source/
+    ├── src/
+    │   ├── model.js          the carbon maths, grades and equivalents
+    │   ├── background.js     counts bytes, holds sessions per window, audits
+    │   ├── content.js        runs in every page, draws the badge
+    │   ├── panel.js          side panel
+    │   ├── present.js        meeting view
+    │   ├── audit.js          site audit report
+    │   ├── assessment.js     assessment of your own browsing
+    │   └── grids.js          grid intensity by country and region
+    ├── panel.html, present.html, audit.html, assessment.html
+    ├── manifest.chrome.json, manifest.firefox.json
+    ├── build.sh              zip packs both browsers; chrome|firefox builds one into dist/
+    ├── PRIVACY.md            privacy policy (shipped in each zip)
+    ├── test/model.test.js    unit tests
+    ├── tools/
+    │   ├── journey.js        command line: load a journey in headless Chrome, check a budget
+    │   ├── e2e.js            loads the built extension in headless Chrome and tests it
+    │   ├── e2e-firefox.js    the same checks in headless Firefox
+    │   ├── site.js           the local test site both use
+    │   ├── calibrate.js      compares the extension's byte counts with Chrome DevTools
+    │   ├── crosscheck.js     compares the carbon maths with CO2.js
+    │   ├── install/          the INSTALL.txt put in each zip, one per browser
+    │   └── cdp.js            shared: drives Chrome over the DevTools protocol
+    └── dist/                 unpacked builds (generated, not kept in git)
 ```
+
+Commands below run from the top of the project.
 
 ### Checks and the command line
 
 All need Node 18+ and Google Chrome, except the Firefox test (or Chromium; set `CHROME=/path/to/chrome` if it is elsewhere). Nothing to install.
 
 ```bash
-node --test test/
+node --test source/test/
 ```
 
 ```bash
-sh build.sh chrome && node tools/e2e.js
+sh source/build.sh chrome && node source/tools/e2e.js
 ```
 
 Set `EXTENSION_DIR` to test another copy, such as an unzipped Chrome zip before sending it.
@@ -158,20 +162,20 @@ Set `EXTENSION_DIR` to test another copy, such as an unzipped Chrome zip before 
 The same checks in Firefox 140+, which it drives over its built-in WebDriver BiDi (`FIREFOX=/path/to/firefox` if it is elsewhere; Node 22+ needs no flag):
 
 ```bash
-sh build.sh firefox && node --experimental-websocket tools/e2e-firefox.js
+sh source/build.sh firefox && node --experimental-websocket source/tools/e2e-firefox.js
 ```
 
 ```bash
-node tools/journey.js --budget 1000 --returning https://example.com/ https://example.com/about
+node source/tools/journey.js --budget 1000 --returning https://example.com/ https://example.com/about
 ```
 
 ```bash
-sh build.sh chrome && node tools/calibrate.js
+sh source/build.sh chrome && node source/tools/calibrate.js
 ```
 
 `journey.js` is for a deploy pipeline: it loads the pages in order in one tab, as a visitor would, and exits with 1 if any page is over budget. It takes `--journey file.json` (name, pages, budgetKB, grid, embodied, green) and `--json`. `crosscheck.js` needs a copy of CO2.js (`npm pack @tgwf/co2`); its usage is at the top of the file.
 
-Both browsers require the file to be named exactly `manifest.json` at the root of the folder you load, so each build copies its manifest into `dist/<browser>/` under that name. `dist/` is generated: never edit it. There is no bundler and nothing to install.
+Both browsers require the file to be named exactly `manifest.json` at the root of the folder you load, so each build copies its manifest into `source/dist/<browser>/` under that name. `source/dist/` is generated: never edit it. There is no bundler and nothing to install.
 
 ---
 
@@ -181,13 +185,13 @@ It is an estimate, not a measurement.
 
 - **It counts downloaded data only.** No CPU or GPU work, and no hardware manufacturing cost unless you switch it on.
 - **It reads about 40% below Website Carbon by default.** 0.089 g per MB here against 0.148 g there. Most of the gap is that this counts the electricity used to run things and leaves out what it cost to build the equipment; a switch in the panel includes it (0.137 g/MB). The rest is the grid figure: 458 gCO₂e/kWh here, Ember's 2025 world average, against the 494 (2022) Website Carbon still uses.
-- **Byte counts match Chrome's own.** Across 20 public sites the extension's total was a median 100.3% of what Chrome DevTools reported for the same load, with 13 of 20 within 5% (METHODOLOGY.md, section 2). `tools/calibrate.js` repeats the check.
+- **Byte counts match Chrome's own.** Across 20 public sites the extension's total was a median 100.3% of what Chrome DevTools reported for the same load, with 13 of 20 within 5% (METHODOLOGY.md, section 2). `source/tools/calibrate.js` repeats the check.
 - **Streaming and polling are under-counted.** Traffic that arrives without a stated size cannot be measured.
 - **Compare, don't total.** Excellent at showing one site is ten times heavier than another; not precise enough to claim what your browsing caused.
 
 ## Privacy
 
-Nothing leaves your browser unless you ask: the only request the extension makes of its own is **Check green hosting** in an audit report, which sends that one site's hostname to the Green Web Foundation. The badge and the session totals live in memory and session storage and are gone when the browser closes. The **page history** behind the assessment is off until you turn it on in the panel; you can keep full addresses or sites only, and it is deleted after 90 days unless you choose otherwise. The full policy is in **[PRIVACY.md](PRIVACY.md)**.
+Nothing leaves your browser unless you ask: the only request the extension makes of its own is **Check green hosting** in an audit report, which sends that one site's hostname to the Green Web Foundation. The badge and the session totals live in memory and session storage and are gone when the browser closes. The **browsing history** behind the assessment is off unless you turn it on in the panel's settings; you can keep full addresses or sites only, and it is deleted after 90 days unless you choose otherwise. The full policy is in **[PRIVACY.md](source/PRIVACY.md)**.
 
 ---
 

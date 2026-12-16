@@ -7,7 +7,7 @@
    by segment. Not part of `node --test`: it needs a copy of CO2.js.
 
      npm pack @tgwf/co2 && tar xzf tgwf-co2-*.tgz
-     node tools/crosscheck.js package
+     node source/tools/crosscheck.js package
 
    Where the two are designed to differ, the expected difference is computed
    and checked rather than ignored:
@@ -23,7 +23,7 @@ const M = require(path.join(__dirname, "..", "src", "model.js"));
 
 const pkg = process.argv[2];
 if (!pkg) {
-  console.error("usage: node tools/crosscheck.js <path to the unpacked @tgwf/co2 package>");
+  console.error("usage: node source/tools/crosscheck.js <path to the unpacked @tgwf/co2 package>");
   process.exit(2);
 }
 const { SustainableWebDesign } = require(path.resolve(pkg, "dist", "cjs", "sustainable-web-design-v4.js"));
