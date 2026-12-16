@@ -127,6 +127,7 @@ carbon-readout/
     │   ├── assessment.js     assessment of your own browsing
     │   └── grids.js          grid intensity by country and region
     ├── panel.html, present.html, audit.html, assessment.html
+    ├── VERSION               the version number: the one place to change it
     ├── manifest.chrome.json, manifest.firefox.json
     ├── build.sh              zip packs both browsers; chrome|firefox builds one into dist/
     ├── PRIVACY.md            privacy policy (shipped in each zip)
@@ -175,7 +176,7 @@ sh source/build.sh chrome && node source/tools/calibrate.js
 
 `journey.js` is for a deploy pipeline: it loads the pages in order in one tab, as a visitor would, and exits with 1 if any page is over budget. It takes `--journey file.json` (name, pages, budgetKB, grid, embodied, green) and `--json`. `crosscheck.js` needs a copy of CO2.js (`npm pack @tgwf/co2`); its usage is at the top of the file.
 
-Both browsers require the file to be named exactly `manifest.json` at the root of the folder you load, so each build copies its manifest into `source/dist/<browser>/` under that name. `source/dist/` is generated: never edit it. There is no bundler and nothing to install.
+Both browsers require the file to be named exactly `manifest.json` at the root of the folder you load, so each build copies its manifest into `source/dist/<browser>/` under that name, stamping in the version from `source/VERSION`. For a new version, change that file and rebuild. `source/dist/` is generated: never edit it. There is no bundler and nothing to install.
 
 ---
 

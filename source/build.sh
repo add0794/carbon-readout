@@ -2,7 +2,8 @@
 # Usage: sh source/build.sh zip
 #        sh source/build.sh chrome|firefox [--watch]
 # Builds dist/<browser>/ with manifest.<browser>.json copied in as manifest.json,
-# the only name either browser reads. Refuses to build if versions disagree.
+# the only name either browser reads, with the version from VERSION stamped in:
+# VERSION is the one place to change it.
 # zip builds both and packs each into carbon-readout-<browser>.zip at the top
 # of the project, with install steps inside, ready to send to someone.
 # Works from any folder: paths are relative to this script.
@@ -27,28 +28,23 @@ if [ "$b" = "zip" ]; then
 fi
 [ -f "manifest.$b.json" ] || { echo "usage: sh source/build.sh zip | chrome|firefox [--watch]" >&2; exit 1; }
 
-SOURCES="src panel.html assessment.html audit.html present.html manifest.chrome.json manifest.firefox.json"
+SOURCES="VERSION src panel.html assessment.html audit.html present.html manifest.chrome.json manifest.firefox.json"
 
-json_version() { sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$1" | head -n 1; }
-js_version() { sed -n "s/^const $2 = \"\([^\"]*\)\";/\1/p" "$1"; }
 
 build() (
   set -e
-  v=$(json_version manifest.chrome.json)
-  for other in \
-    "manifest.firefox.json=$(json_version manifest.firefox.json)" \
-    "WORKER_VERSION=$(js_version src/background.js WORKER_VERSION)" \
-    "CONTENT_VERSION=$(js_version src/content.js CONTENT_VERSION)"; do
-    if [ "${other#*=}" != "$v" ]; then
-      echo "version mismatch: manifest.chrome.json is $v, ${other%%=*} is ${other#*=}" >&2
-      exit 1
-    fi
-  done
+  v=$(tr -d ' \n\r' < VERSION)
+  case "$v" in
+    *[!0-9.]* | "" | .* | *. | *..*) echo "VERSION must be numbers and dots, like 8.17.0; it is '$v'" >&2; exit 1 ;;
+  esac
 
   rm -rf "dist/$b"
   mkdir -p "dist/$b"
   cp -R src panel.html assessment.html audit.html present.html "dist/$b/"
-  cp "manifest.$b.json" "dist/$b/manifest.json"
+  # The version goes in after "name", the line every manifest starts with.
+  sed "s/^\(  \"name\": .*\)$/\1\\
+  \"version\": \"$v\",/" "manifest.$b.json" > "dist/$b/manifest.json"
+  grep -q "\"version\": \"$v\"" "dist/$b/manifest.json" || { echo "could not stamp the version into manifest.$b.json" >&2; exit 1; }
   echo "built source/dist/$b ($v) at $(date +%H:%M:%S)"
 )
 

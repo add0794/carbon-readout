@@ -16,7 +16,7 @@
    top, and only then does anything async happen.
    ========================================================================= */
 
-const CONTENT_VERSION = "8.17.0";
+const CONTENT_VERSION = chrome.runtime.getManifest().version;
 const M = globalThis.CR_MODEL;
 
 const SITE_KEY = location.hostname || "unknown";

@@ -32,7 +32,8 @@
    them on first run.
    ========================================================================= */
 
-const WORKER_VERSION = "8.17.0";
+/* From the manifest, which the build stamps from VERSION. */
+const WORKER_VERSION = chrome.runtime.getManifest().version;
 
 /* Chrome runs this as a service worker and loads model.js here; Firefox lists
    model.js ahead of this file in background.scripts. */

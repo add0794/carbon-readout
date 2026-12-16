@@ -92,31 +92,25 @@ test("the average is not ready below three measured pages", () => {
   assert.equal(three.averageBytes, 400000);
 });
 
-/* --- 5. versions agree -------------------------------------------------
+/* --- 5. one version -----------------------------------------------------
    The panel printed "reload the extension" on every clean install because its
-   hardcoded number could never match the worker's. This test is the only check.
+   hardcoded number could never match the worker's. The version now lives only
+   in VERSION; the build stamps it into the manifests and every script reads
+   it from there.
    ---------------------------------------------------------------------- */
 
-test("manifests, worker and content script agree on a version", () => {
-  const chrome = JSON.parse(
-    fs.readFileSync(path.join(ROOT, "manifest.chrome.json"), "utf8")
-  );
-  const firefox = JSON.parse(
-    fs.readFileSync(path.join(ROOT, "manifest.firefox.json"), "utf8")
-  );
-  const worker = fs.readFileSync(
-    path.join(ROOT, "src/background.js"),
-    "utf8"
-  );
-  const content = fs.readFileSync(path.join(ROOT, "src/content.js"), "utf8");
-  const m = worker.match(/^const WORKER_VERSION = "([^"]+)";/m);
-  const c = content.match(/^const CONTENT_VERSION = "([^"]+)";/m);
-
-  assert.ok(m, "WORKER_VERSION not found in src/background.js");
-  assert.ok(c, "CONTENT_VERSION not found in src/content.js");
-  assert.equal(m[1], chrome.version);
-  assert.equal(c[1], chrome.version);
-  assert.equal(firefox.version, chrome.version);
+test("the version lives only in VERSION", () => {
+  const v = fs.readFileSync(path.join(ROOT, "VERSION"), "utf8").trim();
+  assert.match(v, /^\d+(\.\d+){0,3}$/);
+  for (const m of ["manifest.chrome.json", "manifest.firefox.json"]) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, m), "utf8"));
+    assert.equal(manifest.version, undefined, `${m} should not carry a version`);
+    assert.equal(manifest.name, "Carbon Readout", `${m}: the build stamps the version after "name"`);
+  }
+  for (const f of ["src/background.js", "src/content.js", "src/panel.js"]) {
+    const code = fs.readFileSync(path.join(ROOT, f), "utf8");
+    assert.doesNotMatch(code, /_VERSION = "\d/, `${f} hardcodes a version`);
+  }
 });
 
 /* --- 6. embodied energy ------------------------------------------------

@@ -23,6 +23,7 @@
 
 ### Tools
 - `sh source/build.sh zip` packs each browser's build into `carbon-readout-chrome.zip` and `carbon-readout-firefox.zip` at the top of the project, with plain install steps and the privacy policy inside. Carbon Readout is not listed on either store; each person loads it themselves.
+- **The version number is in one place,** `source/VERSION`. The build stamps it into both manifests and the scripts read it from the manifest; it refuses a version that is not numbers and dots.
 - **Layout:** the top of the project holds only the readme, licence, changelog, methodology and the two zips; the code, manifests, build script, tests, tools and privacy policy are in `source/`, and unpacked builds in `source/dist/`.
 - `tools/journey.js`: loads a journey of pages in headless Chrome and reports weight and CO₂e with the extension's own model; exits 1 over budget, for deploy pipelines.
 - `tools/e2e.js`: loads the built extension in headless Chrome against a local test site of known sizes and checks counting, the badge, consent, audits, measurement, budgets and the extension pages.
@@ -68,7 +69,7 @@
 ### Added
 - Firefox manifest declares `data_collection_permissions: none`, now required for new add-ons, and requires Firefox 140.
 - The on-page badge is no longer a live region (it flooded screen readers with an announcement every update) and uses a closed shadow root, so page scripts cannot read it.
-- `manifest.chrome.json`, `manifest.firefox.json` and `build.sh`, which builds `dist/chrome/` and `dist/firefox/` and refuses to build when versions disagree.
+- `manifest.chrome.json`, `manifest.firefox.json` and `build.sh`, which builds `dist/chrome/` and `dist/firefox/` and stamps in the version.
 - CSV and JSON export in the assessment.
 - Tests for the byte merge, the route filter, URL keys and day keys.
 
