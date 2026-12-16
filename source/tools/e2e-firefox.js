@@ -2,12 +2,12 @@
 /* ============================================================================
    e2e-firefox.js — Carbon Readout
 
-   Loads the built Firefox extension (source/dist/firefox) into headless Firefox as
+   Loads the built extension (source/dist/extension) into headless Firefox as
    a temporary add-on and checks it against the local test site: what it
    counts, the badge and moving it, history off by default, an audit, first
    and returning measurement, and every extension page.
 
-     sh source/build.sh firefox && node --experimental-websocket source/tools/e2e-firefox.js
+     sh source/build.sh && node --experimental-websocket source/tools/e2e-firefox.js
 
    Drives Firefox over WebDriver BiDi, built into Firefox; needs Firefox 140+
    and Node 20.10+ (Node 22+ needs no flag). Set FIREFOX=/path/to/firefox if
@@ -22,7 +22,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 const { serve } = require("./site.js");
 
-const DIST = path.resolve(__dirname, "..", "dist", "firefox");
+const DIST = path.resolve(process.env.EXTENSION_DIR || path.join(__dirname, "..", "dist", "extension"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* A temporary add-on needs a known ID and internal UUID so the test can open

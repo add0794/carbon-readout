@@ -1,6 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Carbon Readout",
+  "version": "8.17.0",
   "description": "The carbon footprint of each web page as it loads, site audits, and a meeting view that explains the results in plain terms.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -9,17 +10,28 @@
     "unlimitedStorage",
     "sidePanel"
   ],
-  "host_permissions": ["<all_urls>"],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   "background": {
-    "service_worker": "src/background.js"
+    "service_worker": "src/background.js",
+    "scripts": [
+      "src/model.js",
+      "src/background.js"
+    ]
   },
   "side_panel": {
     "default_path": "panel.html"
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["src/model.js", "src/content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/model.js",
+        "src/content.js"
+      ],
       "all_frames": true,
       "run_at": "document_start"
     }
@@ -42,5 +54,23 @@
   },
   "action": {
     "default_title": "Carbon Readout"
+  },
+  "sidebar_action": {
+    "default_panel": "panel.html",
+    "default_title": "Carbon Readout",
+    "open_at_install": false
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ],
+        "optional": [
+          "browsingActivity"
+        ]
+      }
+    }
   }
 }

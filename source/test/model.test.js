@@ -92,21 +92,20 @@ test("the average is not ready below three measured pages", () => {
   assert.equal(three.averageBytes, 400000);
 });
 
-/* --- 5. one version -----------------------------------------------------
+/* --- 5. one manifest, one version -----------------------------------------
    The panel printed "reload the extension" on every clean install because its
-   hardcoded number could never match the worker's. The version now lives only
-   in VERSION; the build stamps it into the manifests and every script reads
-   it from there.
+   hardcoded number could never match the worker's. The version is written only
+   in manifest.json, which serves both browsers; every script reads it from
+   there.
    ---------------------------------------------------------------------- */
 
-test("the version lives only in VERSION", () => {
-  const v = fs.readFileSync(path.join(ROOT, "VERSION"), "utf8").trim();
-  assert.match(v, /^\d+(\.\d+){0,3}$/);
-  for (const m of ["manifest.chrome.json", "manifest.firefox.json"]) {
-    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, m), "utf8"));
-    assert.equal(manifest.version, undefined, `${m} should not carry a version`);
-    assert.equal(manifest.name, "Carbon Readout", `${m}: the build stamps the version after "name"`);
-  }
+test("one manifest serves both browsers and holds the only version", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
+  assert.match(manifest.version, /^\d+(\.\d+){0,3}$/);
+  /* Chrome reads service_worker and side_panel; Firefox reads scripts and sidebar_action. */
+  assert.ok(manifest.background.service_worker && manifest.background.scripts?.length);
+  assert.equal(manifest.background.scripts.at(-1), manifest.background.service_worker);
+  assert.equal(manifest.side_panel.default_path, manifest.sidebar_action.default_panel);
   for (const f of ["src/background.js", "src/content.js", "src/panel.js"]) {
     const code = fs.readFileSync(path.join(ROOT, f), "utf8");
     assert.doesNotMatch(code, /_VERSION = "\d/, `${f} hardcodes a version`);

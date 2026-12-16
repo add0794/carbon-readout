@@ -54,55 +54,37 @@ Nothing to click while browsing. Drag the badge anywhere, or pick a corner or ed
 
 ## Giving it to someone
 
-Carbon Readout is not on the Chrome Web Store or Mozilla's add-on store: each person loads it into their own browser. To make the files to send:
+Carbon Readout is not on the Chrome Web Store or Mozilla's add-on store: each person loads it into their own browser. To make the file to send:
 
 ```bash
-sh source/build.sh zip
+sh source/build.sh
 ```
 
-This writes `carbon-readout-chrome.zip` and `carbon-readout-firefox.zip` at the top of the project, replacing the previous pair. Each holds the extension, `INSTALL.txt` with the steps below in plain terms, and `PRIVACY.md`. Send the one for their browser:
+This writes `carbon-readout.zip` at the top of the project, replacing the previous one. One zip works in both browsers: it holds the extension, `INSTALL.txt` with the steps in plain terms, and `PRIVACY.md`.
 
 - **Chrome, Edge, Brave:** they unzip it, keep the folder somewhere it will stay, and choose **Load unpacked** in `chrome://extensions` with **Developer mode** on. It stays installed.
 - **Firefox:** they choose **Load Temporary Add-on…** in `about:debugging` and pick the zip itself. Firefox removes it on restart, so they load it again each time.
 
 There are no automatic updates: send the new zip, and they replace the folder and click reload (Chrome) or load the new zip (Firefox).
 
-Keeping it installed in Firefox would need it signed by Mozilla, which can be done without a public listing but needs an add-on ID in `source/manifest.firefox.json`.
+**Expected warnings.** One manifest serves both browsers, so each lists the other's settings as warnings: Chrome shows an **Errors** button with two lines about `background.scripts` and `sidebar_action`, and Firefox two about `sidePanel` and `side_panel`. The extension works normally; `INSTALL.txt` says so.
+
+Keeping it installed in Firefox would need it signed by Mozilla, which can be done without a public listing but needs an add-on ID in `browser_specific_settings` in `source/manifest.json`.
 
 ---
 
-## Install — Chrome
+## Install from the code
 
-You will need Chrome 116 or newer. These steps build from the code; someone with a zip follows its `INSTALL.txt`.
+You will need Chrome 116 or Firefox 140, or newer. Someone with the zip follows its `INSTALL.txt` instead.
 
-1. `sh source/build.sh chrome` — builds `source/dist/chrome/`, with `manifest.chrome.json` copied in as `manifest.json`
-2. Open `chrome://extensions` and switch on **Developer mode**
-3. Click **Load unpacked** and choose the **`source/dist/chrome`** folder
-4. Open any site. The badge appears within a second
+1. `sh source/build.sh` builds `source/dist/extension/`, the folder both browsers load, and the zip.
+2. **Chrome:** open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and choose `source/dist/extension`. The dialog accepts a folder, not a file.
+   **Firefox:** open `about:debugging` → **This Firefox** → **Load Temporary Add-on…** and select `source/dist/extension/manifest.json`. If the badge then reads `0 mg` on every page, turn on **Access your data for all websites** under **Permissions** in `about:addons`.
+3. Open any site. The badge appears within a second.
 
-`source/dist/chrome/` is a copy, so rebuild after any change and click the reload icon on the extension's card. `sh source/build.sh chrome --watch` rebuilds automatically on every save until you press Ctrl+C; you still click reload.
+`source/dist/extension/` is a copy, so rebuild after any change and click reload on the extension (the arrow on its card in Chrome, **Reload** in `about:debugging` in Firefox). `sh source/build.sh --watch` rebuilds on every save until you press Ctrl+C.
 
-Chrome asks once for permission to read data on websites. That permission is what lets it measure how much a page downloads.
-
-The dialog accepts a folder, not a file — every file is greyed out until you go up a level and highlight the folder itself.
-
----
-
-## Install — Firefox
-
-You will need Firefox 140 or newer. These steps build from the code; someone with a zip follows its `INSTALL.txt`.
-
-1. `sh source/build.sh firefox` — builds `source/dist/firefox/`, with `manifest.firefox.json` copied in as `manifest.json`
-2. Open `about:debugging` → **This Firefox** → **Load Temporary Add-on…**
-3. Select `source/dist/firefox/manifest.json`
-
-`source/dist/firefox/` is a copy, so rebuild after any change and click **Reload** in `about:debugging`. `sh source/build.sh firefox --watch` rebuilds automatically on every save until you press Ctrl+C.
-
-The panel opens on the **left** in Firefox.
-
-If the badge reads `0 mg` on every page, Firefox has not granted access to websites: **`about:addons` → Carbon Readout → Permissions → enable "Access your data for all websites"**.
-
-Two limits: a temporary add-on disappears when Firefox restarts, and the panel opens in the active window only.
+In Firefox the panel opens on the **left**, in the active window only, and a temporary add-on disappears when Firefox restarts.
 
 ---
 
@@ -114,8 +96,7 @@ carbon-readout/
 ├── LICENSE                   Apache 2.0
 ├── CHANGELOG.md
 ├── METHODOLOGY.md            how the number is calculated
-├── carbon-readout-chrome.zip     ready to send (made by the build, not kept in git)
-├── carbon-readout-firefox.zip
+├── carbon-readout.zip        ready to send, for both browsers (made by the build, not kept in git)
 └── source/
     ├── src/
     │   ├── model.js          the carbon maths, grades and equivalents
@@ -127,9 +108,8 @@ carbon-readout/
     │   ├── assessment.js     assessment of your own browsing
     │   └── grids.js          grid intensity by country and region
     ├── panel.html, present.html, audit.html, assessment.html
-    ├── VERSION               the version number: the one place to change it
-    ├── manifest.chrome.json, manifest.firefox.json
-    ├── build.sh              zip packs both browsers; chrome|firefox builds one into dist/
+    ├── manifest.json         one manifest for Chrome and Firefox; the only place the version is written
+    ├── build.sh              builds dist/extension/ and the zip; --watch rebuilds on save
     ├── PRIVACY.md            privacy policy (shipped in each zip)
     ├── test/model.test.js    unit tests
     ├── tools/
@@ -139,9 +119,9 @@ carbon-readout/
     │   ├── site.js           the local test site both use
     │   ├── calibrate.js      compares the extension's byte counts with Chrome DevTools
     │   ├── crosscheck.js     compares the carbon maths with CO2.js
-    │   ├── install/          the INSTALL.txt put in each zip, one per browser
+    │   ├── INSTALL.txt       the install steps put in the zip
     │   └── cdp.js            shared: drives Chrome over the DevTools protocol
-    └── dist/                 unpacked builds (generated, not kept in git)
+    └── dist/extension/       the unpacked build both browsers load (generated, not kept in git)
 ```
 
 Commands below run from the top of the project.
@@ -155,15 +135,15 @@ node --test source/test/
 ```
 
 ```bash
-sh source/build.sh chrome && node source/tools/e2e.js
+sh source/build.sh && node source/tools/e2e.js
 ```
 
-Set `EXTENSION_DIR` to test another copy, such as an unzipped Chrome zip before sending it.
+Set `EXTENSION_DIR` to test another copy, such as the unzipped zip before sending it; it works for both tests.
 
 The same checks in Firefox 140+, which it drives over its built-in WebDriver BiDi (`FIREFOX=/path/to/firefox` if it is elsewhere; Node 22+ needs no flag):
 
 ```bash
-sh source/build.sh firefox && node --experimental-websocket source/tools/e2e-firefox.js
+sh source/build.sh && node --experimental-websocket source/tools/e2e-firefox.js
 ```
 
 ```bash
@@ -171,12 +151,12 @@ node source/tools/journey.js --budget 1000 --returning https://example.com/ http
 ```
 
 ```bash
-sh source/build.sh chrome && node source/tools/calibrate.js
+sh source/build.sh && node source/tools/calibrate.js
 ```
 
 `journey.js` is for a deploy pipeline: it loads the pages in order in one tab, as a visitor would, and exits with 1 if any page is over budget. It takes `--journey file.json` (name, pages, budgetKB, grid, embodied, green) and `--json`. `crosscheck.js` needs a copy of CO2.js (`npm pack @tgwf/co2`); its usage is at the top of the file.
 
-Both browsers require the file to be named exactly `manifest.json` at the root of the folder you load, so each build copies its manifest into `source/dist/<browser>/` under that name, stamping in the version from `source/VERSION`. For a new version, change that file and rebuild. `source/dist/` is generated: never edit it. There is no bundler and nothing to install.
+`source/manifest.json` serves both browsers: Chrome reads `service_worker` and `side_panel`, Firefox reads `background.scripts` and `sidebar_action`, and each ignores the other's. For a new version, change `version` there and rebuild. `source/dist/` is generated: never edit it. There is no bundler and nothing to install.
 
 ---
 

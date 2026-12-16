@@ -2,12 +2,12 @@
 /* ============================================================================
    e2e.js — Carbon Readout
 
-   Loads the built Chrome extension (source/dist/chrome) into headless Chrome and
+   Loads the built extension (source/dist/extension) into headless Chrome and
    checks it against a local test site whose file sizes are known: what the
    extension counts, the badge, history consent, an audit, the meeting view, moving the badge, first and returning
    measurement, a budget, and the audit report and panel pages.
 
-     sh source/build.sh chrome && node source/tools/e2e.js
+     sh source/build.sh && node source/tools/e2e.js
 
    Needs Chrome 137+ (Extensions.loadUnpacked over the DevTools pipe). The
    test site serves on 127.0.0.1; "localhost" stands in for another domain.
@@ -21,7 +21,7 @@ const { findChrome, launch } = require("./cdp.js");
 const { serve } = require("./site.js");
 
 /* EXTENSION_DIR tests another copy, such as an unzipped release zip. */
-const DIST = path.resolve(process.env.EXTENSION_DIR || path.join(__dirname, "..", "dist", "chrome"));
+const DIST = path.resolve(process.env.EXTENSION_DIR || path.join(__dirname, "..", "dist", "extension"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* --- checks ---------------------------------------------------------------- */

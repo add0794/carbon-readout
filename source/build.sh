@@ -1,66 +1,53 @@
 #!/bin/sh
-# Usage: sh source/build.sh zip
-#        sh source/build.sh chrome|firefox [--watch]
-# Builds dist/<browser>/ with manifest.<browser>.json copied in as manifest.json,
-# the only name either browser reads, with the version from VERSION stamped in:
-# VERSION is the one place to change it.
-# zip builds both and packs each into carbon-readout-<browser>.zip at the top
-# of the project, with install steps inside, ready to send to someone.
+# Usage: sh source/build.sh [--watch]
+#
+# Builds the extension for Chrome and Firefox alike, from one manifest.json:
+#   source/dist/extension/   the folder to load in either browser
+#   carbon-readout.zip       at the top of the project, ready to send: the
+#                            extension, INSTALL.txt and PRIVACY.md
 # Works from any folder: paths are relative to this script.
 # --watch rebuilds whenever a source file changes (checks once a second);
 # stop it with Ctrl+C. The browser still needs a reload to pick it up.
+
 cd "$(dirname "$0")" || exit 1
-b="$1"
-if [ "$b" = "zip" ]; then
-  set -e
-  for b in chrome firefox; do
-    sh ./build.sh "$b"
-    out="carbon-readout-$b.zip"
-    cp "tools/install/$b.txt" "dist/$b/INSTALL.txt"
-    cp PRIVACY.md "dist/$b/PRIVACY.md"
-    rm -f "../$out"
-    # Files at the top of the zip: Firefox loads the zip as it is, and
-    # unzipping for Chrome makes a folder named after it.
-    (cd "dist/$b" && zip -qrX "../../../$out" . -x '.*')
-    echo "packed $out"
-  done
-  exit
-fi
-[ -f "manifest.$b.json" ] || { echo "usage: sh source/build.sh zip | chrome|firefox [--watch]" >&2; exit 1; }
+case "$1" in
+  "" | --watch) ;;
+  *) echo "usage: sh source/build.sh [--watch]" >&2; exit 1 ;;
+esac
 
-SOURCES="VERSION src panel.html assessment.html audit.html present.html manifest.chrome.json manifest.firefox.json"
-
+FILES="manifest.json src panel.html assessment.html audit.html present.html PRIVACY.md"
+OUT="dist/extension"
 
 build() (
   set -e
-  v=$(tr -d ' \n\r' < VERSION)
-  case "$v" in
-    *[!0-9.]* | "" | .* | *. | *..*) echo "VERSION must be numbers and dots, like 8.17.0; it is '$v'" >&2; exit 1 ;;
-  esac
+  v=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' manifest.json | head -n 1)
+  [ -n "$v" ] || { echo "manifest.json has no version" >&2; exit 1; }
 
-  rm -rf "dist/$b"
-  mkdir -p "dist/$b"
-  cp -R src panel.html assessment.html audit.html present.html "dist/$b/"
-  # The version goes in after "name", the line every manifest starts with.
-  sed "s/^\(  \"name\": .*\)$/\1\\
-  \"version\": \"$v\",/" "manifest.$b.json" > "dist/$b/manifest.json"
-  grep -q "\"version\": \"$v\"" "dist/$b/manifest.json" || { echo "could not stamp the version into manifest.$b.json" >&2; exit 1; }
-  echo "built source/dist/$b ($v) at $(date +%H:%M:%S)"
+  rm -rf "$OUT"
+  mkdir -p "$OUT"
+  cp -R $FILES "$OUT/"
+  cp tools/INSTALL.txt "$OUT/INSTALL.txt"
+
+  # Files at the top of the zip: Firefox loads the zip as it is, and
+  # unzipping for Chrome makes a folder named after it.
+  rm -f ../carbon-readout.zip
+  (cd "$OUT" && zip -qrX ../../../carbon-readout.zip . -x '.*')
+  echo "built carbon-readout.zip and source/$OUT ($v) at $(date +%H:%M:%S)"
 )
 
-if [ "$2" != "--watch" ]; then
+if [ "$1" != "--watch" ]; then
   build
   exit
 fi
 
 # Watch: a stamp file marks the last build; anything newer triggers the next.
-stamp="dist/.watch-$b"
+stamp="dist/.watch"
 mkdir -p dist
 build || echo "build failed; waiting for changes" >&2
 touch "$stamp"
 echo "watching for changes — Ctrl+C to stop"
 while sleep 1; do
-  if [ -n "$(find $SOURCES -newer "$stamp" 2>/dev/null | head -n 1)" ]; then
+  if [ -n "$(find $FILES tools/INSTALL.txt -newer "$stamp" 2>/dev/null | head -n 1)" ]; then
     touch "$stamp"
     build || echo "build failed; waiting for changes" >&2
   fi

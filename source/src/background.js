@@ -32,7 +32,7 @@
    them on first run.
    ========================================================================= */
 
-/* From the manifest, which the build stamps from VERSION. */
+/* From the manifest: the one place the version is written. */
 const WORKER_VERSION = chrome.runtime.getManifest().version;
 
 /* Chrome runs this as a service worker and loads model.js here; Firefox lists

@@ -12,7 +12,7 @@
    does. DevTools counts a request when it finishes, so a video still
    streaming at the end is in the extension's figure and not in DevTools'.
 
-     sh source/build.sh chrome && node source/tools/calibrate.js [--json] [url ...]
+     sh source/build.sh && node source/tools/calibrate.js [--json] [url ...]
 
    With no URLs, a fixed list of public sites is used. Sites change daily, so
    the result is a snapshot: what it measures is the extension's counting
@@ -24,7 +24,7 @@
 const path = require("path");
 const { findChrome, launch } = require("./cdp.js");
 
-const DIST = path.resolve(__dirname, "..", "dist", "chrome");
+const DIST = path.resolve(__dirname, "..", "dist", "extension");
 const SITES = [
   "https://example.com/",
   "https://www.wikipedia.org/",
