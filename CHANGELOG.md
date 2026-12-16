@@ -21,15 +21,11 @@
 - **Audience mix**: countries and regions with shares give a weighted grid for the report (`src/grids.js`, Ember data via CO2.js).
 - **Check green hosting** asks the Green Web Foundation about the audited site's host, on request only; a verified green host drops data-centre operational emissions, as SWD v4 and CO2.js specify. Firefox declares this as optional data collection and asks first.
 
-### Tools
-- `sh source/build.sh` builds the extension and `carbon-readout.zip` at the top of the project, one zip for both browsers, with plain install steps and the privacy policy inside. Carbon Readout is not listed on either store; each person loads it themselves.
-- **One manifest for both browsers,** `source/manifest.json`: Chrome reads `service_worker` and `side_panel`, Firefox reads `background.scripts` and `sidebar_action`. Each lists the other's keys as warnings (two in each); `INSTALL.txt` explains them. The version is written only there, and the scripts read it from the manifest.
-- **Layout:** the top of the project holds only the readme, licence, changelog, methodology and the zip; the code, manifest, build script, tests, tools and privacy policy are in `source/`, and unpacked builds in `source/dist/`.
-- `tools/journey.js`: loads a journey of pages in headless Chrome and reports weight and CO₂e with the extension's own model; exits 1 over budget, for deploy pipelines.
-- `tools/e2e.js`: loads the built extension in headless Chrome against a local test site of known sizes and checks counting, the badge, consent, audits, measurement, budgets and the extension pages.
-- `tools/e2e-firefox.js`: the same checks in headless Firefox, as a temporary add-on over WebDriver BiDi. 17 of 17 pass in Firefox 162, with byte counts within 0.1% of Firefox's own network log. `source/tools/site.js` is the test site both share.
-- `tools/calibrate.js`: compares the extension's byte counts with Chrome DevTools on public sites. Median 100.3% across 20 sites.
-- `tools/crosscheck.js`: compares the carbon arithmetic with CO2.js 0.19.0; 120 of 120 checks agree.
+### Distribution
+- **The extension is one file, `carbon-readout.zip`,** for Chrome and Firefox, kept in git. Firefox loads the zip as it is; for Chrome it unzips to a folder for **Load unpacked**. It holds `INSTALL.txt` with steps for both browsers and `PRIVACY.md`. Carbon Readout is not listed on either store; each person loads it themselves.
+- **One manifest for both browsers:** Chrome reads `service_worker` and `side_panel`, Firefox reads `background.scripts` and `sidebar_action`. Each lists the other's keys as warnings (two in each); `INSTALL.txt` explains them. The version is written only there, and the scripts read it from the manifest.
+- **The project holds only** the readme, licence, changelog, methodology and the zip.
+- **Removed from the project:** the build script, unit tests, browser tests, command-line journey check, calibration and CO2.js cross-check tools. They remain in git history at commit `a9bf282`. Their last results: 30 of 30 unit tests, 25 of 25 checks in Chrome and 17 of 17 in Firefox (on this zip), byte counts a median 100.3% of Chrome DevTools across 20 sites, and 120 of 120 agreements with CO2.js.
 
 ### Method
 - **Default grid is 458 gCO₂e/kWh**, Ember's 2025 world average, replacing 494 (Ember 2022, still the Sustainable Web Design Model's own default). Figures read about 8% lower than tools that keep 494. The source is named in the assessment and the export.
@@ -69,7 +65,6 @@
 ### Added
 - Firefox manifest declares `data_collection_permissions: none`, now required for new add-ons, and requires Firefox 140.
 - The on-page badge is no longer a live region (it flooded screen readers with an announcement every update) and uses a closed shadow root, so page scripts cannot read it.
-- `build.sh`, which builds the extension folder and zip.
 - CSV and JSON export in the assessment.
 - Tests for the byte merge, the route filter, URL keys and day keys.
 

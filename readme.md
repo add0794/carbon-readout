@@ -52,111 +52,51 @@ Nothing to click while browsing. Drag the badge anywhere, or pick a corner or ed
 
 ---
 
-## Giving it to someone
+## Install and share
 
-Carbon Readout is not on the Chrome Web Store or Mozilla's add-on store: each person loads it into their own browser. To make the file to send:
+Carbon Readout is one file, **`carbon-readout.zip`**, for Chrome (also Edge and Brave) and Firefox 140 or newer. It is not on either browser's store: each person loads it into their own browser, and to share it you send them the zip. Its `INSTALL.txt` gives these steps in plain terms.
 
-```bash
-sh source/build.sh
-```
+- **Chrome, Edge, Brave:** unzip it and keep the folder somewhere it will stay. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the folder. It stays installed.
+- **Firefox:** open `about:debugging` → **This Firefox** → **Load Temporary Add-on…** and choose the zip itself. Firefox removes it on restart, so load it again each time. If the badge reads `0 mg` on every page, turn on **Access your data for all websites** under **Permissions** in `about:addons`.
 
-This writes `carbon-readout.zip` at the top of the project, replacing the previous one. One zip works in both browsers: it holds the extension, `INSTALL.txt` with the steps in plain terms, and `PRIVACY.md`.
+There are no automatic updates: for a new version, replace the folder and click reload (Chrome) or load the new zip (Firefox).
 
-- **Chrome, Edge, Brave:** they unzip it, keep the folder somewhere it will stay, and choose **Load unpacked** in `chrome://extensions` with **Developer mode** on. It stays installed.
-- **Firefox:** they choose **Load Temporary Add-on…** in `about:debugging` and pick the zip itself. Firefox removes it on restart, so they load it again each time.
+**Expected warnings.** One manifest serves both browsers, so each lists the other's settings as warnings: Chrome shows an **Errors** button with two lines about `background.scripts` and `sidebar_action`, and Firefox two about `sidePanel` and `side_panel`. The extension works normally.
 
-There are no automatic updates: send the new zip, and they replace the folder and click reload (Chrome) or load the new zip (Firefox).
-
-**Expected warnings.** One manifest serves both browsers, so each lists the other's settings as warnings: Chrome shows an **Errors** button with two lines about `background.scripts` and `sidebar_action`, and Firefox two about `sidePanel` and `side_panel`. The extension works normally; `INSTALL.txt` says so.
-
-Keeping it installed in Firefox would need it signed by Mozilla, which can be done without a public listing but needs an add-on ID in `browser_specific_settings` in `source/manifest.json`.
+Keeping it installed in Firefox would need it signed by Mozilla, which can be done without a public listing but needs an add-on ID in `browser_specific_settings` in the zip's `manifest.json`.
 
 ---
 
-## Install from the code
-
-You will need Chrome 116 or Firefox 140, or newer. Someone with the zip follows its `INSTALL.txt` instead.
-
-1. `sh source/build.sh` builds `source/dist/extension/`, the folder both browsers load, and the zip.
-2. **Chrome:** open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and choose `source/dist/extension`. The dialog accepts a folder, not a file.
-   **Firefox:** open `about:debugging` → **This Firefox** → **Load Temporary Add-on…** and select `source/dist/extension/manifest.json`. If the badge then reads `0 mg` on every page, turn on **Access your data for all websites** under **Permissions** in `about:addons`.
-3. Open any site. The badge appears within a second.
-
-`source/dist/extension/` is a copy, so rebuild after any change and click reload on the extension (the arrow on its card in Chrome, **Reload** in `about:debugging` in Firefox). `sh source/build.sh --watch` rebuilds on every save until you press Ctrl+C.
-
-In Firefox the panel opens on the **left**, in the active window only, and a temporary add-on disappears when Firefox restarts.
-
----
-
-## The repository
+## What's in the zip
 
 ```
-carbon-readout/
-├── readme.md
-├── LICENSE                   Apache 2.0
-├── CHANGELOG.md
-├── METHODOLOGY.md            how the number is calculated
-├── carbon-readout.zip        ready to send, for both browsers (made by the build, not kept in git)
-└── source/
-    ├── src/
-    │   ├── model.js          the carbon maths, grades and equivalents
-    │   ├── background.js     counts bytes, holds sessions per window, audits
-    │   ├── content.js        runs in every page, draws the badge
-    │   ├── panel.js          side panel
-    │   ├── present.js        meeting view
-    │   ├── audit.js          site audit report
-    │   ├── assessment.js     assessment of your own browsing
-    │   └── grids.js          grid intensity by country and region
-    ├── panel.html, present.html, audit.html, assessment.html
-    ├── manifest.json         one manifest for Chrome and Firefox; the only place the version is written
-    ├── build.sh              builds dist/extension/ and the zip; --watch rebuilds on save
-    ├── PRIVACY.md            privacy policy (shipped in each zip)
-    ├── test/model.test.js    unit tests
-    ├── tools/
-    │   ├── journey.js        command line: load a journey in headless Chrome, check a budget
-    │   ├── e2e.js            loads the built extension in headless Chrome and tests it
-    │   ├── e2e-firefox.js    the same checks in headless Firefox
-    │   ├── site.js           the local test site both use
-    │   ├── calibrate.js      compares the extension's byte counts with Chrome DevTools
-    │   ├── crosscheck.js     compares the carbon maths with CO2.js
-    │   ├── INSTALL.txt       the install steps put in the zip
-    │   └── cdp.js            shared: drives Chrome over the DevTools protocol
-    └── dist/extension/       the unpacked build both browsers load (generated, not kept in git)
+carbon-readout.zip
+├── manifest.json         one manifest for Chrome and Firefox; the version is written here
+├── panel.html            side panel
+├── present.html          meeting view
+├── audit.html            site audit report
+├── assessment.html       assessment of your own browsing
+├── src/
+│   ├── model.js          the carbon maths, grades and equivalents
+│   ├── background.js     counts bytes, holds sessions per window, audits
+│   ├── content.js        runs in every page, draws the badge
+│   ├── panel.js, present.js, audit.js, assessment.js
+│   └── grids.js          grid intensity by country and region
+├── INSTALL.txt           install steps for both browsers
+└── PRIVACY.md            privacy policy
 ```
 
-Commands below run from the top of the project.
+There is no build step and nothing to install: the files run as they are.
 
-### Checks and the command line
-
-All need Node 18+ and Google Chrome, except the Firefox test (or Chromium; set `CHROME=/path/to/chrome` if it is elsewhere). Nothing to install.
+**Changing it.** Unzip it, edit the files, change `version` in `manifest.json`, and zip the folder's contents again with the files at the top of the zip (Firefox needs `manifest.json` there), for example:
 
 ```bash
-node --test source/test/
+cd carbon-readout && zip -r -X ../carbon-readout.zip . -x '.*'
 ```
 
-```bash
-sh source/build.sh && node source/tools/e2e.js
-```
+Load the unzipped folder in Chrome to try each change: click reload on the extension after editing.
 
-Set `EXTENSION_DIR` to test another copy, such as the unzipped zip before sending it; it works for both tests.
-
-The same checks in Firefox 140+, which it drives over its built-in WebDriver BiDi (`FIREFOX=/path/to/firefox` if it is elsewhere; Node 22+ needs no flag):
-
-```bash
-sh source/build.sh && node --experimental-websocket source/tools/e2e-firefox.js
-```
-
-```bash
-node source/tools/journey.js --budget 1000 --returning https://example.com/ https://example.com/about
-```
-
-```bash
-sh source/build.sh && node source/tools/calibrate.js
-```
-
-`journey.js` is for a deploy pipeline: it loads the pages in order in one tab, as a visitor would, and exits with 1 if any page is over budget. It takes `--journey file.json` (name, pages, budgetKB, grid, embodied, green) and `--json`. `crosscheck.js` needs a copy of CO2.js (`npm pack @tgwf/co2`); its usage is at the top of the file.
-
-`source/manifest.json` serves both browsers: Chrome reads `service_worker` and `side_panel`, Firefox reads `background.scripts` and `sidebar_action`, and each ignores the other's. For a new version, change `version` there and rebuild. `source/dist/` is generated: never edit it. There is no bundler and nothing to install.
+The project's earlier history in git also holds the build script, tests, command-line journey check and the calibration and CO2.js cross-check tools, last present in commit `a9bf282`.
 
 ---
 
@@ -166,13 +106,13 @@ It is an estimate, not a measurement.
 
 - **It counts downloaded data only.** No CPU or GPU work, and no hardware manufacturing cost unless you switch it on.
 - **It reads about 40% below Website Carbon by default.** 0.089 g per MB here against 0.148 g there. Most of the gap is that this counts the electricity used to run things and leaves out what it cost to build the equipment; a switch in the panel includes it (0.137 g/MB). The rest is the grid figure: 458 gCO₂e/kWh here, Ember's 2025 world average, against the 494 (2022) Website Carbon still uses.
-- **Byte counts match Chrome's own.** Across 20 public sites the extension's total was a median 100.3% of what Chrome DevTools reported for the same load, with 13 of 20 within 5% (METHODOLOGY.md, section 2). `source/tools/calibrate.js` repeats the check.
+- **Byte counts match Chrome's own.** Across 20 public sites the extension's total was a median 100.3% of what Chrome DevTools reported for the same load, with 13 of 20 within 5% (METHODOLOGY.md, section 2).
 - **Streaming and polling are under-counted.** Traffic that arrives without a stated size cannot be measured.
 - **Compare, don't total.** Excellent at showing one site is ten times heavier than another; not precise enough to claim what your browsing caused.
 
 ## Privacy
 
-Nothing leaves your browser unless you ask: the only request the extension makes of its own is **Check green hosting** in an audit report, which sends that one site's hostname to the Green Web Foundation. The badge and the session totals live in memory and session storage and are gone when the browser closes. The **browsing history** behind the assessment is off unless you turn it on in the panel's settings; you can keep full addresses or sites only, and it is deleted after 90 days unless you choose otherwise. The full policy is in **[PRIVACY.md](source/PRIVACY.md)**.
+Nothing leaves your browser unless you ask: the only request the extension makes of its own is **Check green hosting** in an audit report, which sends that one site's hostname to the Green Web Foundation. The badge and the session totals live in memory and session storage and are gone when the browser closes. The **browsing history** behind the assessment is off unless you turn it on in the panel's settings; you can keep full addresses or sites only, and it is deleted after 90 days unless you choose otherwise. The full policy is `PRIVACY.md`, inside the zip.
 
 ---
 

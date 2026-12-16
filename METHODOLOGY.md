@@ -81,7 +81,7 @@ Pages that load scripts from many third parties will read **high**, because most
 
 ### Calibration against Chrome DevTools
 
-`source/tools/calibrate.js` loads sites in headless Chrome with the extension installed and compares its total for each page with the sum of DevTools' `encodedDataLength` for the same load: the figure the Network panel calls "transferred". It counts cross-site iframes, loads from an empty cache, and restarts the count when the top-level document changes, as the extension does.
+A calibration tool (`tools/calibrate.js`, kept in the project's git history at commit `a9bf282`) loaded sites in headless Chrome with the extension installed and compared its total for each page with the sum of DevTools' `encodedDataLength` for the same load: the figure the Network panel calls "transferred". It counted cross-site iframes, loaded from an empty cache, and restarted the count when the top-level document changes, as the extension does.
 
 On 14 December 2026, across 20 public sites (news, government, documentation, retail and software home pages):
 
@@ -98,7 +98,7 @@ The largest differences have known causes:
 - **Stack Overflow, 87%:** headless Chrome was shown a bot check that reloads itself.
 - **Booking and NASA, 89% and 92%:** long-running media and polling requests.
 
-On the local test site in `source/tools/e2e.js`, whose files are a known size, the extension's total is within 0.1% of DevTools'.
+On a local test site whose files are a known size (`tools/e2e.js`, in the same history), the extension's total was within 0.1% of DevTools' in Chrome, and of Firefox's own network log in Firefox.
 
 Sites change daily, so these figures are a snapshot of how the counting compares with the browser's, not of the sites themselves. Rerun the script to check a build.
 
@@ -273,7 +273,7 @@ It is meant for following a site over time, not as a figure to report on its own
 
 **Before and after.** Two audits are matched page by page by address. The headline averages use only pages measured in both, so adding or dropping pages does not move them. Both audits are shown at the current report's grid and settings, so a change in settings is never mistaken for a change in the site.
 
-**Cross-check with CO2.js.** `source/tools/crosscheck.js` compares this extension's arithmetic with CO2.js 0.19.0, the Green Web Foundation's implementation of the same model. The comparison covers four page sizes, five grid intensities, and green hosting on and off, segment by segment.
+**Cross-check with CO2.js.** A cross-check (`tools/crosscheck.js`, in the project's git history at commit `a9bf282`) compared this extension's arithmetic with CO2.js 0.19.0, the Green Web Foundation's implementation of the same model. The comparison covered four page sizes, five grid intensities, and green hosting on and off, segment by segment.
 - **Operational:** all figures agree within 0.01%, including the green-hosting rule.
 - **Embodied:** agrees exactly once CO2.js's fixed 494 gCO₂e/kWh is replaced by this extension's 458.
 
