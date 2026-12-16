@@ -103,6 +103,8 @@ carbon-readout/
 ├── tools/
 │   ├── journey.js        command line: load a journey in headless Chrome, check a budget
 │   ├── e2e.js            loads the built extension in headless Chrome and tests it
+│   ├── e2e-firefox.js    the same checks in headless Firefox
+│   ├── site.js           the local test site both use
 │   ├── calibrate.js      compares the extension's byte counts with Chrome DevTools
 │   ├── crosscheck.js     compares the carbon maths with CO2.js
 │   └── cdp.js            shared: drives Chrome over the DevTools protocol
@@ -121,7 +123,7 @@ carbon-readout/
 
 ### Checks and the command line
 
-All need Node 18+ and Google Chrome (or Chromium; set `CHROME=/path/to/chrome` if it is elsewhere). Nothing to install.
+All need Node 18+ and Google Chrome, except the Firefox test (or Chromium; set `CHROME=/path/to/chrome` if it is elsewhere). Nothing to install.
 
 ```bash
 node --test test/
@@ -129,6 +131,12 @@ node --test test/
 
 ```bash
 sh build.sh chrome && node tools/e2e.js
+```
+
+The same checks in Firefox 140+, which it drives over its built-in WebDriver BiDi (`FIREFOX=/path/to/firefox` if it is elsewhere; Node 22+ needs no flag):
+
+```bash
+sh build.sh firefox && node --experimental-websocket tools/e2e-firefox.js
 ```
 
 ```bash
