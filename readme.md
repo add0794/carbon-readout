@@ -143,13 +143,16 @@ This history is stored in the browser's local extension storage, on your device 
 
 ### Your controls
 
-In the side panel (⌘⇧E or Ctrl+Shift+E):
+In the side panel (⌘⇧E or Ctrl+Shift+E), under **Settings**:
 
 - **Browsing history:** Off (the default), Full addresses, or Sites only.
-- **Delete history after:** 30 days, 90 days, 1 year, or never.
+- **Delete history after:** 30 days, 90 days (the default), 1 year, or never. Shown once browsing history is on.
 - **Clear history:** deletes the browsing history immediately.
-- **Start audit / Stop audit:** records one site's pages; **Delete audit** in the report removes an audit.
-- **Reset this window's session:** clears the session totals.
+- **Reset this window:** clears this window's totals.
+
+Elsewhere:
+
+- **Start audit / Stop audit,** at the top of the panel, records one site's pages. **Delete audit** in the audit report removes an audit.
 
 Removing the extension deletes everything it stored.
 
