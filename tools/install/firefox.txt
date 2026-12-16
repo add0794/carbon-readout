@@ -1,0 +1,18 @@
+Carbon Readout for Firefox (version 140 or newer)
+
+1. In Firefox, open about:debugging
+2. Click "This Firefox", then "Load Temporary Add-on…".
+3. Choose this zip file itself. There is no need to unzip it.
+4. If the badge reads 0 mg on every page, open about:addons, click
+   Carbon Readout, open the Permissions tab and turn on "Access your
+   data for all websites".
+
+Press Cmd+Shift+E (Mac) or Ctrl+Shift+E (Windows) for the panel; in
+Firefox it opens on the left.
+
+Firefox removes temporary add-ons when it restarts, so repeat these
+steps after each restart. To update, load the new zip the same way.
+
+Everything stays in this browser. PRIVACY.md, in this zip, explains
+what is stored and the one optional outside request (the green-hosting
+check, only when you ask for it).

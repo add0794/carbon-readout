@@ -52,9 +52,28 @@ Nothing to click while browsing. Drag the badge anywhere, or pick a corner or ed
 
 ---
 
+## Giving it to someone
+
+Carbon Readout is not on the Chrome Web Store or Mozilla's add-on store: each person loads it into their own browser. To make the files to send:
+
+```bash
+sh build.sh zip
+```
+
+This writes `dist/carbon-readout-chrome-<version>.zip` and `dist/carbon-readout-firefox-<version>.zip`. Each holds the extension, `INSTALL.txt` with the steps below in plain terms, and `PRIVACY.md`. Send the one for their browser:
+
+- **Chrome, Edge, Brave:** they unzip it, keep the folder somewhere it will stay, and choose **Load unpacked** in `chrome://extensions` with **Developer mode** on. It stays installed.
+- **Firefox:** they choose **Load Temporary Add-on…** in `about:debugging` and pick the zip itself. Firefox removes it on restart, so they load it again each time.
+
+There are no automatic updates: send the new zip, and they replace the folder and click reload (Chrome) or load the new zip (Firefox).
+
+Keeping it installed in Firefox would need it signed by Mozilla, which can be done without a public listing but needs an add-on ID in `manifest.firefox.json`.
+
+---
+
 ## Install — Chrome
 
-You will need Chrome 116 or newer.
+You will need Chrome 116 or newer. These steps build from the code; someone with a zip follows its `INSTALL.txt`.
 
 1. `sh build.sh chrome` — builds `dist/chrome/`, with `manifest.chrome.json` copied in as `manifest.json`
 2. Open `chrome://extensions` and switch on **Developer mode**
@@ -71,7 +90,7 @@ The dialog accepts a folder, not a file — every file is greyed out until you g
 
 ## Install — Firefox
 
-You will need Firefox 140 or newer.
+You will need Firefox 140 or newer. These steps build from the code; someone with a zip follows its `INSTALL.txt`.
 
 1. `sh build.sh firefox` — builds `dist/firefox/`, with `manifest.firefox.json` copied in as `manifest.json`
 2. Open `about:debugging` → **This Firefox** → **Load Temporary Add-on…**
@@ -81,7 +100,7 @@ You will need Firefox 140 or newer.
 
 The panel opens on the **left** in Firefox.
 
-Then the step that catches everyone — **`about:addons` → Carbon Readout → Permissions → enable "Access your data for all websites"**. Without it, Firefox grants no network events and the badge reads `0 mg` on every page.
+If the badge reads `0 mg` on every page, Firefox has not granted access to websites: **`about:addons` → Carbon Readout → Permissions → enable "Access your data for all websites"**.
 
 Two limits: a temporary add-on disappears when Firefox restarts, and the panel opens in the active window only.
 
@@ -107,16 +126,17 @@ carbon-readout/
 │   ├── site.js           the local test site both use
 │   ├── calibrate.js      compares the extension's byte counts with Chrome DevTools
 │   ├── crosscheck.js     compares the carbon maths with CO2.js
+│   ├── install/          the INSTALL.txt put in each zip, one per browser
 │   └── cdp.js            shared: drives Chrome over the DevTools protocol
 ├── panel.html
 ├── assessment.html
 ├── audit.html            site audit report
 ├── manifest.chrome.json
 ├── manifest.firefox.json
-├── build.sh              copies one browser's build into dist/<browser>/; --watch rebuilds on save
+├── build.sh              copies one browser's build into dist/<browser>/; --watch rebuilds on save; zip packs both to send
 ├── METHODOLOGY.md        how the number is calculated
 ├── CHANGELOG.md
-├── PRIVACY.md            privacy policy (store listings link to it)
+├── PRIVACY.md            privacy policy (shipped in each zip)
 ├── LICENSE               Apache 2.0
 └── readme.md
 ```
@@ -132,6 +152,8 @@ node --test test/
 ```bash
 sh build.sh chrome && node tools/e2e.js
 ```
+
+Set `EXTENSION_DIR` to test another copy, such as an unzipped Chrome zip before sending it.
 
 The same checks in Firefox 140+, which it drives over its built-in WebDriver BiDi (`FIREFOX=/path/to/firefox` if it is elsewhere; Node 22+ needs no flag):
 

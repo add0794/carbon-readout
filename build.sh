@@ -1,11 +1,30 @@
 #!/bin/sh
 # Usage: sh build.sh chrome|firefox [--watch]
+#        sh build.sh zip
 # Builds dist/<browser>/ with manifest.<browser>.json copied in as manifest.json,
 # the only name either browser reads. Refuses to build if versions disagree.
+# zip builds both and packs each into dist/carbon-readout-<browser>-<version>.zip
+# with install steps inside, ready to send to someone.
 # --watch rebuilds whenever a source file changes (checks once a second);
 # stop it with Ctrl+C. The browser still needs a reload to pick it up.
 b="$1"
-[ -f "manifest.$b.json" ] || { echo "usage: sh build.sh chrome|firefox [--watch]" >&2; exit 1; }
+if [ "$b" = "zip" ]; then
+  set -e
+  for b in chrome firefox; do
+    sh "$0" "$b"
+    v=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "manifest.$b.json" | head -n 1)
+    out="carbon-readout-$b-$v.zip"
+    cp "tools/install/$b.txt" "dist/$b/INSTALL.txt"
+    cp PRIVACY.md "dist/$b/PRIVACY.md"
+    rm -f "dist/$out"
+    # Files at the top of the zip: Firefox loads the zip as it is, and
+    # unzipping for Chrome makes a folder named after it.
+    (cd "dist/$b" && zip -qrX "../$out" . -x '.*')
+    echo "packed dist/$out"
+  done
+  exit
+fi
+[ -f "manifest.$b.json" ] || { echo "usage: sh build.sh chrome|firefox [--watch] | zip" >&2; exit 1; }
 
 SOURCES="src panel.html assessment.html audit.html present.html manifest.chrome.json manifest.firefox.json"
 

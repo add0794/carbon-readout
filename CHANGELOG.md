@@ -22,6 +22,7 @@
 - **Check green hosting** asks the Green Web Foundation about the audited site's host, on request only; a verified green host drops data-centre operational emissions, as SWD v4 and CO2.js specify. Firefox declares this as optional data collection and asks first.
 
 ### Tools
+- `sh build.sh zip` packs each browser's build into a zip to send, with plain install steps and the privacy policy inside. Carbon Readout is not listed on either store; each person loads it themselves.
 - `tools/journey.js`: loads a journey of pages in headless Chrome and reports weight and CO₂e with the extension's own model; exits 1 over budget, for deploy pipelines.
 - `tools/e2e.js`: loads the built extension in headless Chrome against a local test site of known sizes and checks counting, the badge, consent, audits, measurement, budgets and the extension pages.
 - `tools/e2e-firefox.js`: the same checks in headless Firefox, as a temporary add-on over WebDriver BiDi. 17 of 17 pass in Firefox 162, with byte counts within 0.1% of Firefox's own network log. `tools/site.js` is the test site both share.
@@ -38,7 +39,7 @@
 - **Page history is off until you turn it on.** The panel asks once; nothing is recorded to the ledger before that. Users upgrading from an earlier version are asked too, and recording pauses until they answer.
 - **History is deleted after 90 days by default** (30 days, 1 year or never are the other choices). Per-day totals let old days be removed without losing recent ones.
 - **Sites only** keeps origins instead of full addresses, and folds existing records into their sites.
-- `PRIVACY.md`: a privacy policy for the store listings (date and contact to fill in).
+- `PRIVACY.md`: a privacy policy, shipped in each zip (date and contact to fill in).
 
 ### Fixed
 - **A navigation could begin twice, and a reload be missed, with page history on.** The new view was set up only after the page being left had been written to the ledger, and the new document's first message could arrive in between. Found by the browser test.

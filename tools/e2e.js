@@ -20,7 +20,8 @@ const path = require("path");
 const { findChrome, launch } = require("./cdp.js");
 const { serve } = require("./site.js");
 
-const DIST = path.resolve(__dirname, "..", "dist", "chrome");
+/* EXTENSION_DIR tests another copy, such as an unzipped release zip. */
+const DIST = path.resolve(process.env.EXTENSION_DIR || path.join(__dirname, "..", "dist", "chrome"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* --- checks ---------------------------------------------------------------- */
