@@ -344,54 +344,96 @@ function renderTypeBars() {
     });
 }
 
-/* Where it comes from: the sites behind most of the total, each with its
-   share, its average page's grade, its CO2e and its visits. */
+/* Where it comes from: one row per site, largest share first, with its
+   pages folded inside. A site with one page shows that page's path and
+   does not fold. */
+var openSites = {};
+
+function figures(bytes, visits) {
+  var avg = bytes > 0 ? bytes / Math.max(1, visits) : null;
+  return { bytes: bytes, visits: visits, avg: avg };
+}
+
+function rowCells(tr, f, share, extraTitle) {
+  var tdGrade = document.createElement("td");
+  tdGrade.className = "num";
+  tdGrade.appendChild(gradeEl(f.avg));
+  var tdAvg = document.createElement("td");
+  tdAvg.className = "num";
+  var tdCo2 = document.createElement("td");
+  tdCo2.className = "num";
+  if (f.avg === null) {
+    tdAvg.textContent = "—"; tdAvg.style.color = "#8b969b";
+    tdCo2.textContent = "—"; tdCo2.style.color = "#8b969b";
+  } else {
+    tdAvg.textContent = fmtBytes(f.avg);
+    tdAvg.title = fmtBytes(f.bytes) + " ÷ " + fmtInt(Math.max(1, f.visits)) +
+      (Math.max(1, f.visits) === 1 ? " visit" : " visits") + (extraTitle || "");
+    tdCo2.textContent = fmtMass(co2(f.avg));
+    tdCo2.title = fmtMass(co2(f.bytes)) + " in this period";
+  }
+  var tdShare = document.createElement("td");
+  tdShare.className = "num";
+  tdShare.textContent = share === null ? "" : share < 0.005 ? "<1%" : Math.round(share * 100) + "%";
+  var tdVisits = document.createElement("td");
+  tdVisits.className = "num"; tdVisits.style.color = "#8b969b";
+  tdVisits.textContent = f.visits ? "×" + f.visits : "—";
+  [tdGrade, tdAvg, tdCo2, tdShare, tdVisits].forEach(function (td) { tr.appendChild(td); });
+}
+
 function renderSources(agg) {
   var tbody = $("sources");
   tbody.textContent = "";
   var sites = {};
   merged.forEach(function (p) {
-    var bytes = p.bytesTotal + p.openBytes;
-    if (!(bytes > 0)) return;
     var key = p.host || p.url;
-    var s = sites[key] || (sites[key] = { host: key, bytes: 0, visits: 0 });
-    s.bytes += bytes;
-    s.visits += Math.max(1, p.visits);
+    var s = sites[key] || (sites[key] = { host: key, bytes: 0, visits: 0, pages: [] });
+    s.bytes += p.bytesTotal + p.openBytes;
+    s.visits += p.visits;
+    s.pages.push(p);
   });
   var list = Object.keys(sites).map(function (k) { return sites[k]; })
-    .sort(function (a, b) { return b.bytes - a.bytes; }).slice(0, 5);
+    .sort(function (a, b) { return b.bytes - a.bytes; });
 
   if (!list.length) {
-    var tr = document.createElement("tr");
-    var td = document.createElement("td");
-    td.colSpan = 5; td.className = "empty"; td.style.border = "0";
-    td.textContent = "Nothing measured in this period.";
-    tr.appendChild(td); tbody.appendChild(tr);
+    var tr0 = document.createElement("tr");
+    var td0 = document.createElement("td");
+    td0.colSpan = 6; td0.className = "empty"; td0.style.border = "0";
+    td0.textContent = "No pages recorded in this period.";
+    tr0.appendChild(td0); tbody.appendChild(tr0);
     return;
   }
 
   list.forEach(function (s) {
+    var single = s.pages.length === 1 ? s.pages[0] : null;
     var tr = document.createElement("tr");
-    var tdHost = document.createElement("td");
-    tdHost.className = "page";
-    var h = document.createElement("span");
-    h.className = "host"; h.textContent = s.host;
-    tdHost.appendChild(h);
-    var tdGrade = document.createElement("td");
-    tdGrade.className = "num";
-    tdGrade.appendChild(gradeEl(s.bytes / s.visits));
-    var tdShare = document.createElement("td");
-    tdShare.className = "num";
-    tdShare.textContent = Math.round((s.bytes / agg.bytesTotal) * 100) + "%";
-    var tdCo2 = document.createElement("td");
-    tdCo2.className = "num";
-    tdCo2.textContent = fmtMass(co2(s.bytes));
-    tdCo2.title = fmtBytes(s.bytes) + " in this period";
-    var tdVisits = document.createElement("td");
-    tdVisits.className = "num"; tdVisits.style.color = "#8b969b";
-    tdVisits.textContent = "×" + s.visits;
-    [tdHost, tdGrade, tdShare, tdCo2, tdVisits].forEach(function (td) { tr.appendChild(td); });
+    tr.className = "site" + (single ? "" : " has-pages") + (openSites[s.host] ? " open" : "");
+    var td = single ? pageCell(single.url, single.host) : pageCell("", s.host);
+    if (!single) {
+      td.querySelector(".path").textContent = s.pages.length + " pages";
+      td.title = "Show its pages";
+      td.addEventListener("click", function () { openSites[s.host] = !openSites[s.host]; renderSources(agg); });
+    }
+    tr.appendChild(td);
+    var extra = single && single.bytes > 0 ? ". Last load: " + fmtBytes(single.bytes) : "";
+    rowCells(tr, figures(s.bytes, s.visits), agg.bytesTotal ? s.bytes / agg.bytesTotal : null, extra);
     tbody.appendChild(tr);
+
+    if (single || !openSites[s.host]) return;
+    s.pages.slice().sort(function (a, b) {
+      return (b.bytesTotal + b.openBytes) - (a.bytesTotal + a.openBytes);
+    }).forEach(function (p) {
+      var sub = document.createElement("tr");
+      sub.className = "sub";
+      var cell = pageCell(p.url, "");
+      cell.querySelector(".path").textContent = shortPath(p.url);
+      sub.appendChild(cell);
+      var bytes = p.bytesTotal + p.openBytes;
+      rowCells(sub, figures(bytes, p.visits), agg.bytesTotal ? bytes / agg.bytesTotal : null,
+        (p.bytes > 0 ? ". Last load: " + fmtBytes(p.bytes) : "") +
+        (p.isOpen ? " (includes " + fmtBytes(p.openBytes) + " still open)" : ""));
+      tbody.appendChild(sub);
+    });
   });
 }
 
@@ -413,86 +455,6 @@ function pageCell(url, host) {
   td.appendChild(p);
 
   return td;
-}
-
-function renderPages() {
-  var tbody = $("pages");
-  tbody.textContent = "";
-
-  var list = merged.slice().sort(function (a, b) {
-    return (b.bytesTotal + b.openBytes) - (a.bytesTotal + a.openBytes);
-  }).slice(0, 20);
-
-  if (!list.length) {
-    var tr = document.createElement("tr");
-    var td = document.createElement("td");
-    td.colSpan = 5;
-    td.className = "empty";
-    td.style.border = "0";
-    td.textContent = "No pages recorded in this period.";
-    tr.appendChild(td);
-    tbody.appendChild(tr);
-    return;
-  }
-
-  list.forEach(function (p) {
-    var tr = document.createElement("tr");
-
-    tr.appendChild(pageCell(p.url, p.host));
-
-    /* A page whose bytes total is zero contributes neither bytes nor a divisor. */
-    var cumulative = p.bytesTotal + p.openBytes;
-    var divisor = cumulative > 0 ? Math.max(1, p.visits) : null;
-    var avg = divisor ? cumulative / divisor : null;
-
-    var tdGrade = document.createElement("td");
-    tdGrade.className = "num";
-    tdGrade.appendChild(gradeEl(avg));
-    tr.appendChild(tdGrade);
-
-    var tdAvg = document.createElement("td");
-    tdAvg.className = "num";
-    if (avg === null) {
-      tdAvg.textContent = p.isOpen ? "open" : "not measured";
-      tdAvg.style.color = "#8b969b";
-      tdAvg.style.fontWeight = "400";
-      tdAvg.title = p.isOpen
-        ? "Still open, so this load has not been recorded yet."
-        : "Every load of this page came from cache; nothing crossed the network.";
-    } else {
-      tdAvg.textContent = fmtBytes(avg);
-      tdAvg.title =
-        fmtBytes(cumulative) + " ÷ " + fmtInt(divisor) +
-        (divisor === 1 ? " visit" : " visits") +
-        (p.bytes > 0 ? ". Last load: " + fmtBytes(p.bytes) : "") +
-        (p.isOpen ? " (includes " + fmtBytes(p.openBytes) + " still in flight)" : "");
-    }
-    tr.appendChild(tdAvg);
-
-    var tdCO2 = document.createElement("td");
-    tdCO2.className = "num";
-    if (avg === null) {
-      tdCO2.textContent = "—";
-      tdCO2.style.color = "#8b969b";
-    } else {
-      tdCO2.textContent = fmtMass(co2(avg));
-      tdCO2.title =
-        "At " + fmtInt(grid) + " gCO₂e/kWh, " +
-        (embodied ? "including making the equipment." : "running energy only.");
-    }
-    tr.appendChild(tdCO2);
-
-    var tdVisits = document.createElement("td");
-    tdVisits.className = "num";
-    tdVisits.style.color = "#8b969b";
-    tdVisits.textContent = p.visits ? "×" + p.visits : "—";
-    tdVisits.title = p.isOpen
-      ? "Includes the visit in progress."
-      : "Every load, cache hits included.";
-    tr.appendChild(tdVisits);
-
-    tbody.appendChild(tr);
-  });
 }
 
 function renderDefinitions() {
@@ -552,7 +514,6 @@ function render() {
 
   renderTypeBars();
   renderSources(agg);
-  renderPages();
   renderDefinitions();
 }
 

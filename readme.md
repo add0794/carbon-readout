@@ -2,7 +2,7 @@
 
 A free extension that shows roughly how much carbon dioxide the web page you are looking at has used.
 
-![badge](https://img.shields.io/badge/version-8.20.0-5ed18f)
+![badge](https://img.shields.io/badge/version-8.21.0-5ed18f)
 
 Chrome 116+ and Firefox 140+. Safari is not supported.
 
@@ -46,7 +46,7 @@ The report also holds the site's own settings and what follows from them:
 - **Where visitors are.** Set an audience mix of countries and regions; the report uses its weighted grid intensity.
 - **Green hosting.** **Check green hosting** asks the Green Web Foundation about that one site; a verified green host drops data-centre running emissions, as the model specifies.
 
-Press ⌘⇧A (Ctrl+Shift+A), or **Your browsing** under Settings → Your browsing history in the panel, for the page about your own browsing (once you turn on browsing history; it is off by default): the total for a period, as CO₂e, km driven and phone charges; your average page and its grade; what the pages are made of; the sites behind most of it, with their grades; and every page, graded, averaged per visit. Choose the period and where you are at the top. It is for your own browsing, not client work. It prints to PDF and downloads as CSV or JSON.
+Press ⌘⇧A (Ctrl+Shift+A), or **Your browsing** under Settings → Your browsing history in the panel, for the page about your own browsing (once you turn on browsing history; it is off by default): the total for a period, as CO₂e, km driven and phone charges; your average page and its grade; what the pages are made of; and where it comes from, one row per site, largest share first, graded, with each site's pages folded inside. Choose the period and where you are at the top. It is for your own browsing, not client work. It prints to PDF and downloads as CSV or JSON.
 
 Drag the badge anywhere, or pick a corner or edge under **Badge** in the panel's settings; it stays there on every site, whatever the window size. The × shrinks it to a dot on that site; click the dot to bring it back.
 
@@ -195,7 +195,7 @@ Changes to this policy are made in this section, with a new date at its top. Que
 
 The method, the constants, their sources and the assumptions are set out in full in **[METHODOLOGY.md](METHODOLOGY.md)**.
 
-What changed in each version is described in the project's [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr). Earlier versions are tagged: `v8.14.0`, `v8.17.0`, `v8.18.0`, `v8.19.0`.
+What changed in each version is described in the project's [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr). Earlier versions are tagged: `v8.14.0`, `v8.17.0` to `v8.20.0`.
 
 ---
 

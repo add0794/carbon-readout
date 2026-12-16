@@ -265,6 +265,12 @@
   .g-c { background: #c8a228; } .g-d { background: #d9832a; } .g-e { background: #cf5f2c; } .g-f { background: #b93b2c; }
   .danger-zone { display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--line); padding-top: 14px; }
   .dim { color: var(--dim); font-size: 11.5px; }
+  tr.site.has-pages td.page { cursor: pointer; }
+  tr.site.has-pages td.page .host::before { content: "▸ "; color: var(--dim); }
+  tr.site.has-pages.open td.page .host::before { content: "▾ "; }
+  tr.sub td { background: var(--card2); }
+  tr.sub td.page { padding-left: 28px; }
+  tr.sub td.page .path { color: var(--muted); }
 
   .summary {
     margin-top: 12px;
@@ -381,31 +387,14 @@
         <thead>
           <tr>
             <th>Site</th>
-            <th class="num" title="Its average page, A+ to F (Sustainable Web Design rating)">Grade</th>
-            <th class="num" title="Its share of your total in this period">Share</th>
-            <th class="num">CO₂e</th>
-            <th class="num">Visits</th>
-          </tr>
-        </thead>
-        <tbody id="sources"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <section>
-    <h2>Pages measured</h2>
-    <div class="wrap-table">
-      <table>
-        <thead>
-          <tr>
-            <th>Page</th>
             <th class="num" title="A+ to F, by size per visit (Sustainable Web Design rating)">Grade</th>
-            <th class="num" title="Everything the page has transferred ÷ the visits that produced bytes. A cache-served revisit transfers nothing and lowers it. The last load is in each row's hover text.">Size per visit</th>
+            <th class="num" title="Everything transferred ÷ the visits that produced bytes. A cache-served revisit transfers nothing and lowers it.">Size per visit</th>
             <th class="num" id="th-co2" title="That size at your setting">CO₂e per visit</th>
+            <th class="num" title="Share of your total in this period">Share</th>
             <th class="num" title="Every load, cache hits included">Visits</th>
           </tr>
         </thead>
-        <tbody id="pages"></tbody>
+        <tbody id="sources"></tbody>
       </table>
     </div>
   </section>
