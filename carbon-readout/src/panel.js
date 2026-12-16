@@ -508,7 +508,7 @@ $("embodied").addEventListener("change", (e) => {
 
 /* The badge's position: a preset, or "custom" once dragged elsewhere. */
 function showBadgePos(p) {
-  const v = p ? `${p.x},${p.y}` : "0.5,0";
+  const v = p ? `${p.x},${p.y}` : "1,1";
   const preset = [...$("badge-pos").options].some((o) => o.value === v);
   $("badge-pos-custom").hidden = preset;
   $("badge-pos").value = preset ? v : "custom";

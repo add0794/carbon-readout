@@ -1185,6 +1185,17 @@ safe("message channel", () => {
       return;
     }
 
+    /* A click on the badge. sidePanel.open and sidebarAction.open need the
+       click's user gesture, so they are called before anything is awaited. */
+    if (msg?.type === "open-panel-from-badge") {
+      const windowId = sender.tab?.windowId;
+      const opening = HAS_SIDE_PANEL && windowId != null
+        ? chrome.sidePanel.open({ windowId })
+        : HAS_SIDEBAR ? chrome.sidebarAction.open() : Promise.reject(new Error("no panel"));
+      opening.then(() => sendResponse({ ok: true }), (e) => sendResponse({ ok: false, error: String(e?.message || e) }));
+      return true;
+    }
+
     if (msg?.type === "hello") {
       (async () => {
         await ready;

@@ -230,6 +230,8 @@ function runChip() {
         --muted: #8fa79a;
         --dim: #6f8a7c;
         --accent: #5ed18f;
+        --amber: #e0b155;
+        --red: #e07b6a;
         --shadow: rgba(0, 0, 0, 0.3);
       }
 
@@ -242,13 +244,15 @@ function runChip() {
           --muted: #5b7367;
           --dim: #8aa295;
           --accent: #1e8a55;
+          --amber: #a86b00;
+          --red: #c0392b;
           --shadow: rgba(15, 30, 22, 0.16);
         }
       }
 
       .chip {
         pointer-events: auto;
-        cursor: grab;
+        cursor: pointer;
         touch-action: none;
         user-select: none;
         display: inline-flex;
@@ -268,10 +272,11 @@ function runChip() {
         width: 6px; height: 6px; border-radius: 50%;
         background: var(--accent); flex: 0 0 auto;
       }
-      .chip.near .dot { background: #e0b155; }
-      .chip.near .v { color: #e0b155; }
-      .chip.over .dot { background: #e07b6a; }
-      .chip.over .v { color: #e07b6a; }
+      .g { font-weight: 800; color: var(--accent); min-width: 1.1em; text-align: center; }
+      /* Grade colours: A+ to B green, C and D amber, E and F red. A budget,
+         when set, takes over: near is amber, over is red. */
+      .chip.mid, .chip.near { --accent: var(--amber); }
+      .chip.low, .chip.over { --accent: var(--red); }
       .v {
         font-weight: 700; font-variant-numeric: tabular-nums;
         color: var(--accent); letter-spacing: -0.01em;
@@ -312,11 +317,12 @@ function runChip() {
 
     <!-- Not a live region: it updates every 2 s, and announcing each update
          would flood a screen reader. -->
-    <div class="chip" id="chip" role="group" aria-label="Carbon readout" title="Drag to move. Preset positions are in the side panel's settings.">
+    <div class="chip" id="chip" role="group" aria-label="Carbon readout" title="Click for the side panel. Drag to move.">
       <span class="dot" aria-hidden="true"></span>
+      <span class="g" id="g" hidden></span>
       <span class="v" id="v">—</span>
       <span class="u" aria-hidden="true">CO₂e</span>
-      <span class="s" id="s">this page · measuring…</span>
+      <span class="s" id="s">measuring…</span>
       <button class="x" id="x" title="Collapse to a dot" aria-label="Collapse carbon readout to a dot">×</button>
     </div>
 
@@ -328,6 +334,7 @@ function runChip() {
   const chip = root.getElementById("chip");
   const pillDot = root.getElementById("pill-dot");
   const elV = root.getElementById("v");
+  const elG = root.getElementById("g");
   const elS = root.getElementById("s");
 
   function applyState() {
@@ -344,7 +351,8 @@ function runChip() {
      sites in badgePos; the panel sets the presets. */
 
   const MARGIN = 8;
-  let pos = { x: 0.5, y: 0 };
+  const DEFAULT_POS = { x: 1, y: 1 }; // bottom right: sites keep their controls at the top
+  let pos = DEFAULT_POS;
 
   function room() {
     const el = cfg.collapsed ? pillDot : chip;
@@ -362,7 +370,7 @@ function runChip() {
 
   const clamp01 = (n) => Math.min(1, Math.max(0, Number(n) || 0));
   function setPos(p) {
-    pos = p && typeof p === "object" ? { x: clamp01(p.x), y: clamp01(p.y) } : { x: 0.5, y: 0 };
+    pos = p && typeof p === "object" ? { x: clamp01(p.x), y: clamp01(p.y) } : DEFAULT_POS;
     place();
   }
 
@@ -455,7 +463,25 @@ function runChip() {
   }
 
   root.getElementById("x").addEventListener("click", () => setCollapsed(true));
+
+  /* A click that was not a drag, and not on ×, opens the side panel. */
+  chip.addEventListener("click", async (e) => {
+    if (swallowClick || e.target.closest?.(".x")) return;
+    try {
+      const r = await chrome.runtime.sendMessage({ type: "open-panel-from-badge" });
+      if (!r?.ok) throw new Error(r?.error);
+    } catch {
+      /* Firefox opens its sidebar only from the extension's own controls,
+         not from a click on a page: say how instead, for a few seconds. */
+      hint = `Side panel: ${/Mac/.test(navigator.platform) ? "⌘⇧E" : "Ctrl+Shift+E"} or the toolbar icon`;
+      elS.textContent = hint;
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(() => { hint = ""; tick(); }, 4000);
+    }
+  });
   pillDot.addEventListener("click", () => setCollapsed(false));
+
+  let hint = "", hintTimer = 0;
 
   const grams = (bytes, green) => M.co2(bytes, cfg.grid, cfg.embodied, green);
 
@@ -471,7 +497,7 @@ function runChip() {
     }
     if (!snap) {
       elV.textContent = "—";
-      elS.textContent = "this page · waiting for data…";
+      elS.textContent = "waiting for data…";
       return;
     }
 
@@ -480,28 +506,35 @@ function runChip() {
     /* A tab that has fetched nothing measurable yet — a fresh route, a page
        still loading, a cache-only page — must not display a figure left over
        from the page before it. */
+    const rating = bytes ? M.gradeOf(bytes, snap.green) : null;
     if (!bytes) {
       elV.textContent = "—";
-      elS.textContent = "this page · measuring…";
+      elS.textContent = "measuring…";
     } else {
       elV.textContent = M.formatCO2(grams(bytes, snap.green));
-      elS.textContent = `this page · ${M.formatBytes(bytes)}` +
-        (snap.budget === "over" ? " · over budget" : "");
+      elS.textContent = hint || M.formatBytes(bytes) + (snap.budget === "over" ? " · over budget" : "");
     }
+    elG.hidden = !rating;
+    elG.textContent = rating ? rating.grade : "";
 
-    /* Budget colour, for a site with a budget set in its audit report. */
+    /* Colour by grade; a budget set in the site's audit report takes over. */
+    const band = !rating || snap.budget ? "" : rating.lighterThan >= 80 ? "" : rating.lighterThan >= 60 ? "mid" : "low";
+    chip.classList.toggle("mid", band === "mid");
+    chip.classList.toggle("low", band === "low");
     chip.classList.toggle("near", snap.budget === "near");
     chip.classList.toggle("over", snap.budget === "over");
 
     const model = cfg.embodied ? "operational + embodied" : "operational only";
     chip.title =
       (snap.host ? `${snap.host} — this page, live\n` : "Not a trackable page\n") +
+      (rating ? `Grade ${rating.grade}: lighter than ${rating.lighterThan}% of web pages\n` : "") +
       `${M.formatBytes(bytes)}: ${M.formula(cfg.grid, cfg.embodied, snap.green)} ` +
       `(${model})\n` +
       (snap.budgetBytes
         ? `Budget ${M.formatBytes(snap.budgetBytes)}: ${snap.budget === "over" ? "over" : snap.budget === "near" ? "within 20%" : "within"}\n`
         : "") +
       "This is an estimate from page weight, not a measurement.\n" +
+      "Click for the side panel; drag to move.\n" +
       "Hide for good: side panel → Settings → Show badge on pages.";
   }
 

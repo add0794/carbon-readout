@@ -2,7 +2,7 @@
 
 A free extension that shows roughly how much carbon dioxide the web page you are looking at has used.
 
-![badge](https://img.shields.io/badge/version-8.17.0-5ed18f)
+![badge](https://img.shields.io/badge/version-8.18.0-5ed18f)
 
 Chrome 116+ and Firefox 140+. Safari is not supported.
 
@@ -10,15 +10,15 @@ Chrome 116+ and Firefox 140+. Safari is not supported.
 
 ## What you get
 
-A small badge on every page, at the top centre until you move it:
+A small badge on every page, at the bottom right until you move it:
 
 ```
-● 133.3 mg CO₂e   this page · 1.50 MB   ×
+● D  133.3 mg CO₂e   1.50 MB   ×
 ```
 
-Left to right: this page has used 133.3 milligrams of CO₂e and has downloaded 1.5 megabytes. The window's total is in the side panel.
+Left to right: this page's grade from A+ to F, the 133.3 milligrams of CO₂e it has used, and the 1.5 megabytes it has downloaded. The dot and grade are green for A+ to B, amber for C and D, and red for E and F; on a site with a budget, they show the budget instead. The window's total is in the side panel.
 
-Press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side panel:
+Click the badge, press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side panel. In Firefox, which opens its sidebar only from the extension's own controls, clicking the badge shows the shortcut instead. The side panel has:
 
 - **This page:** a grade from A+ to F against the web, its CO₂e, size and energy, and a distance driven for scale
 - **Present**, **Start audit** and **Measure caching**
@@ -48,7 +48,7 @@ The report also holds the site's own settings and what follows from them:
 
 Press ⌘⇧A (Ctrl+Shift+A), or **Assessment** under Settings in the panel, for the assessment: every page you have left, averaged per visit (once you turn on browsing history in Settings; it is off by default), filterable by period, with type breakdown and recommendations. It is for your own browsing, not client work. It prints to PDF and downloads as CSV or JSON.
 
-Nothing to click while browsing. Drag the badge anywhere, or pick a corner or edge under **Badge position** in the panel's settings; it stays there on every site, whatever the window size. The × shrinks it to a dot on that site; click the dot to bring it back.
+Drag the badge anywhere, or pick a corner or edge under **Badge position** in the panel's settings; it stays there on every site, whatever the window size. The × shrinks it to a dot on that site; click the dot to bring it back.
 
 ---
 
