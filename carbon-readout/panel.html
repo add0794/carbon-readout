@@ -119,7 +119,7 @@
   details.fold[open] summary::after { content: " ▾"; }
   details.fold > :not(summary) { margin-top: 6px; }
   #assess-row { margin-top: 12px; }
-  .footer-links { margin-top: 14px; }
+  .footer-links { margin-top: 14px; display: flex; gap: 16px; }
   #site-line { margin: -3px 0 8px; }
   .split { margin: 4px 0 6px; }
   .split-bar { height: 5px; border-radius: 3px; background: var(--warn); overflow: hidden; margin-bottom: 3px; }
@@ -320,10 +320,11 @@
       <label for="history">Keep</label>
       <select id="history">
         <option value="off">Off</option>
-        <option value="pages">Full addresses</option>
+        <option value="pages">Every page</option>
         <option value="sites">Sites only</option>
       </select>
     </div>
+    <p class="sub" id="history-hint"></p>
     <div id="history-tools" hidden>
       <div class="setting" id="retention-row">
         <label for="retention">Delete history after</label>
@@ -334,18 +335,13 @@
           <option value="0">Never</option>
         </select>
       </div>
-      <div class="assess" id="assess-row">
-        <div class="sub" id="m-summary">—</div>
-        <button id="open-assessment">Your browsing</button>
-      </div>
-      <div class="btns" style="margin-top:8px">
-        <button class="danger" id="clear-pages">Clear history</button>
-      </div>
+      <p class="sub" id="m-summary">—</p>
     </div>
   </details>
 
   <div class="footer-links">
     <button class="link" id="audit-open">Audit reports</button>
+    <button class="link" id="open-assessment" title="Your own browsing: what the pages you visit weigh, while browsing history is on">Your browsing</button>
   </div>
 
   <div class="version" id="versions">—</div>

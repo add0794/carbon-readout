@@ -2,7 +2,7 @@
 
 A free extension that shows roughly how much carbon dioxide the web page you are looking at has used.
 
-![badge](https://img.shields.io/badge/version-8.21.0-5ed18f)
+![badge](https://img.shields.io/badge/version-8.22.0-5ed18f)
 
 Chrome 116+ and Firefox 140+. Safari is not supported.
 
@@ -46,7 +46,7 @@ The report also holds the site's own settings and what follows from them:
 - **Where visitors are.** Set an audience mix of countries and regions; the report uses its weighted grid intensity.
 - **Green hosting.** **Check green hosting** asks the Green Web Foundation about that one site; a verified green host drops data-centre running emissions, as the model specifies.
 
-Press ⌘⇧A (Ctrl+Shift+A), or **Your browsing** under Settings → Your browsing history in the panel, for the page about your own browsing (once you turn on browsing history; it is off by default): the total for a period, as CO₂e, km driven and phone charges; your average page and its grade; what the pages are made of; and where it comes from, one row per site, largest share first, graded, with each site's pages folded inside. Choose the period and where you are at the top. It is for your own browsing, not client work. It prints to PDF and downloads as CSV or JSON.
+Press ⌘⇧A (Ctrl+Shift+A), or **Your browsing** at the foot of the panel, for the page about your own browsing (once you turn on browsing history; it is off by default): the total for a period, as CO₂e, km driven and phone charges; your average page; what the pages are made of; and where it comes from, one row per site, largest share first, with each site's pages folded inside. **Clear history** is at the bottom of this page. Choose the period and where you are at the top. It is for your own browsing, not client work. It prints to PDF and downloads as CSV or JSON.
 
 Drag the badge anywhere, or pick a corner or edge under **Badge** in the panel's settings; it stays there on every site, whatever the window size. The × shrinks it to a dot on that site; click the dot to bring it back.
 
@@ -137,11 +137,11 @@ It does not read page content, form fields, passwords, cookies or anything you t
 
 **Browsing history (only if you turn it on).** When you leave a page, the extension records:
 
-- its address (or, in **Sites only** mode, just the site, such as `https://example.com/`);
+- its address, such as `bbc.com/news` and `bbc.com/sport` (**Every page**), or just the site, `bbc.com` (**Sites only**);
 - how much it transferred, by file type;
 - how many times you visited, and on which days.
 
-This history is stored in the browser's local extension storage, on your device only. It is deleted automatically after the period you choose in the side panel (90 days by default; 30 days, 1 year or never are the other options). Switching to Sites only folds existing records into their sites and deletes the full addresses.
+This history is stored in the browser's local extension storage, on your device only. It is deleted automatically after the period you choose in the side panel (90 days by default; 30 days, 1 year or never are the other options). Switching to Sites only merges existing pages into their sites and deletes the pages.
 
 **Site audits (only when you start one).** When you press **Start audit** in the side panel, the extension records the pages of that one site you visit until you press **Stop audit**: each page's address, its size, and its heaviest files with their addresses and sizes. Audits are stored locally, ignore the browsing-history setting because starting one is an explicit choice, and are kept until you delete them in the audit report.
 
@@ -155,11 +155,10 @@ This history is stored in the browser's local extension storage, on your device 
 
 In the side panel (⌘⇧E or Ctrl+Shift+E), under **Settings → Your browsing history**:
 
-- **Keep:** Off (the default), Full addresses, or Sites only.
-- **Delete history after:** 30 days, 90 days (the default), 1 year, or never.
-- **Clear history:** deletes the browsing history immediately.
+- **Keep:** Off (the default); **Every page**, which keeps each page you visit (`bbc.com/news` and `bbc.com/sport` separately); or **Sites only**, which keeps one total per site (`bbc.com`) but not which pages.
+- **Delete history after:** 30 days, 90 days (the default), 1 year, or never. Shown once browsing history is on.
 
-The last two, and the **Your browsing** button, appear once browsing history is on or something is recorded.
+On the **Your browsing** page (⌘⇧A, or **Your browsing** at the foot of the panel), **Clear history** deletes the browsing history immediately.
 
 Under **This window**, **Reset** clears this window's totals.
 
@@ -195,7 +194,7 @@ Changes to this policy are made in this section, with a new date at its top. Que
 
 The method, the constants, their sources and the assumptions are set out in full in **[METHODOLOGY.md](METHODOLOGY.md)**.
 
-What changed in each version is described in the project's [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr). Earlier versions are tagged: `v8.14.0`, `v8.17.0` to `v8.20.0`.
+What changed in each version is described in the project's [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr). Earlier versions are tagged: `v8.14.0`, `v8.17.0` to `v8.21.0`.
 
 ---
 

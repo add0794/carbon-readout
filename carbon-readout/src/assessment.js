@@ -74,17 +74,6 @@ function shortPath(url) {
   }
 }
 
-/* A grade chip, coloured as on the badge and panel. */
-function gradeEl(bytes) {
-  var r = bytes > 0 ? M.gradeOf(bytes) : null;
-  var span = document.createElement("span");
-  if (!r) { span.textContent = "—"; return span; }
-  span.className = "grade g-" + r.grade.toLowerCase().replace("+", "plus");
-  span.textContent = r.grade;
-  span.title = r.lighterThan ? "Lighter than " + r.lighterThan + "% of web pages" : "Heavier than half of web pages";
-  return span;
-}
-
 /* --- the arithmetic, from model.js -------------------------------------- */
 
 function co2(bytes) {
@@ -355,9 +344,6 @@ function figures(bytes, visits) {
 }
 
 function rowCells(tr, f, share, extraTitle) {
-  var tdGrade = document.createElement("td");
-  tdGrade.className = "num";
-  tdGrade.appendChild(gradeEl(f.avg));
   var tdAvg = document.createElement("td");
   tdAvg.className = "num";
   var tdCo2 = document.createElement("td");
@@ -378,7 +364,7 @@ function rowCells(tr, f, share, extraTitle) {
   var tdVisits = document.createElement("td");
   tdVisits.className = "num"; tdVisits.style.color = "#8b969b";
   tdVisits.textContent = f.visits ? "×" + f.visits : "—";
-  [tdGrade, tdAvg, tdCo2, tdShare, tdVisits].forEach(function (td) { tr.appendChild(td); });
+  [tdAvg, tdCo2, tdShare, tdVisits].forEach(function (td) { tr.appendChild(td); });
 }
 
 function renderSources(agg) {
@@ -398,7 +384,7 @@ function renderSources(agg) {
   if (!list.length) {
     var tr0 = document.createElement("tr");
     var td0 = document.createElement("td");
-    td0.colSpan = 6; td0.className = "empty"; td0.style.border = "0";
+    td0.colSpan = 5; td0.className = "empty"; td0.style.border = "0";
     td0.textContent = "No pages recorded in this period.";
     tr0.appendChild(td0); tbody.appendChild(tr0);
     return;
@@ -492,7 +478,6 @@ function render() {
   if (avgReady) {
     avgEl.className = "v";
     avgEl.textContent = "";
-    avgEl.appendChild(gradeEl(agg.averageBytes));
     avgEl.appendChild(document.createTextNode(fmtBytes(agg.averageBytes)));
     $("f-avg").textContent = fmtMass(perView) + " CO₂e a visit";
   } else {
@@ -642,7 +627,6 @@ function exportRows() {
       visits: p.visits || 0,
       avgBytesPerVisit: Math.round(avg),
       gCO2ePerVisit: Number(co2(avg).toFixed(6)),
-      grade: avg > 0 ? M.gradeOf(avg).grade : "",
       open: Boolean(p.isOpen)
     };
   });

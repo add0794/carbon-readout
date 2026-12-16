@@ -271,7 +271,6 @@ function paint(snap) {
      something is recorded: with neither, there is nothing to act on. */
   $("history-tools").hidden = !m.pages && historyMode !== "pages" && historyMode !== "sites";
   $("retention-row").hidden = historyMode !== "pages" && historyMode !== "sites";
-  $("clear-pages").disabled = !m.pages;
   $("m-summary").textContent = !m.pages
     ? "No pages recorded yet"
     : `${plural(m.pages, "page")}` +
@@ -282,7 +281,6 @@ function paint(snap) {
     ? `${formatBytes(m.averageBytes)} per measured visit × ${M.formula(grid, embodied)}`
     : `The average appears once ${M.MIN_MEASURED_PAGES} pages are measured; ${measuredPages} so far.`;
 
-  $("open-assessment").disabled = !m.pages;
 }
 
 /* --- what this page is made of ------------------------------------------ */
@@ -450,31 +448,6 @@ $("open-assessment").addEventListener("click", () => {
   chrome.tabs.create({ url: chrome.runtime.getURL("assessment.html") });
 });
 
-$("clear-pages").addEventListener("click", async () => {
-  let pages = 0;
-  try {
-    const snap = await chrome.runtime.sendMessage({
-      type: "snapshot",
-      tabId: await activeTabId()
-    });
-    pages = snap?.measured?.pages || 0;
-  } catch {}
-
-  if (!pages) return;
-
-  if (
-    !window.confirm(
-      `Delete your browsing history (${plural(pages, "page")})?\n\n` +
-        "This cannot be undone. Audits and this window's totals stay."
-    )
-  ) {
-    return;
-  }
-
-  await chrome.runtime.sendMessage({ type: "clear-pages" });
-  render();
-});
-
 /* --- settings ----------------------------------------------------------- */
 
 async function loadSettings() {
@@ -502,6 +475,10 @@ async function loadSettings() {
 function showHistory(history) {
   historyMode = history;
   if (history === "pages" || history === "sites") $("history-tools").hidden = false;
+  $("history-hint").textContent = {
+    pages: "Keeps each page you visit: bbc.com/news and bbc.com/sport separately.",
+    sites: "Keeps one total per site, such as bbc.com, but not which pages.",
+  }[history] || "Nothing is recorded.";
   $("retention-row").hidden = history !== "pages" && history !== "sites";
   $("history").value = history === "unset" ? "off" : history;
 }
@@ -579,8 +556,9 @@ $("history").addEventListener("change", (e) => {
   if (
     e.target.value === "sites" &&
     !window.confirm(
-      "Keep sites only?\n\nPages already recorded are folded into their " +
-        "sites, and their full addresses are deleted. This cannot be undone."
+      "Keep sites only?\n\nPages already recorded are merged into their " +
+        "sites (bbc.com/news and bbc.com/sport become bbc.com), and the pages " +
+        "are deleted. This cannot be undone."
     )
   ) {
     loadSettings();
