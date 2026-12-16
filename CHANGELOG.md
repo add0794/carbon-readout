@@ -22,10 +22,10 @@
 - **Check green hosting** asks the Green Web Foundation about the audited site's host, on request only; a verified green host drops data-centre operational emissions, as SWD v4 and CO2.js specify. Firefox declares this as optional data collection and asks first.
 
 ### Distribution
-- **The extension is one file, `carbon-readout.zip`,** for Chrome and Firefox, kept in git. Firefox loads the zip as it is; for Chrome it unzips to a folder for **Load unpacked**. It holds `INSTALL.txt` with steps for both browsers and `PRIVACY.md`. Carbon Readout is not listed on either store; each person loads it themselves.
-- **One manifest for both browsers:** Chrome reads `service_worker` and `side_panel`, Firefox reads `background.scripts` and `sidebar_action`. Each lists the other's keys as warnings (two in each); `INSTALL.txt` explains them. The version is written only there, and the scripts read it from the manifest.
-- **The project holds only** the readme, licence, changelog, methodology and the zip.
-- **Removed from the project:** the build script, unit tests, browser tests, command-line journey check, calibration and CO2.js cross-check tools. They remain in git history at commit `a9bf282`. Their last results: 30 of 30 unit tests, 25 of 25 checks in Chrome and 17 of 17 in Firefox (on this zip), byte counts a median 100.3% of Chrome DevTools across 20 sites, and 120 of 120 agreements with CO2.js.
+- **The extension is the `carbon-readout/` folder,** for Chrome and Firefox. People download the project from GitHub and load that folder (Chrome) or its `manifest.json` (Firefox). Carbon Readout is not listed on either store; each person loads it themselves.
+- **One manifest for both browsers:** Chrome reads `service_worker` and `side_panel`, Firefox reads `background.scripts` and `sidebar_action`. Each lists the other's keys as warnings (two in each); the readme explains them. The version is written only there, and the scripts read it from the manifest.
+- **The project holds only** the readme, licence, changelog, methodology and the `carbon-readout/` folder. The privacy policy is the readme's Privacy section.
+- **Removed from the project:** the build script, unit tests, browser tests, command-line journey check, calibration and CO2.js cross-check tools. They remain in git history at commit `a9bf282`. Their last results: 30 of 30 unit tests, 25 of 25 checks in Chrome and 17 of 17 in Firefox (on the extension as it now stands), byte counts a median 100.3% of Chrome DevTools across 20 sites, and 120 of 120 agreements with CO2.js.
 
 ### Method
 - **Default grid is 458 gCO₂e/kWh**, Ember's 2025 world average, replacing 494 (Ember 2022, still the Sustainable Web Design Model's own default). Figures read about 8% lower than tools that keep 494. The source is named in the assessment and the export.
@@ -37,7 +37,7 @@
 - **Page history is off until you turn it on.** The panel asks once; nothing is recorded to the ledger before that. Users upgrading from an earlier version are asked too, and recording pauses until they answer.
 - **History is deleted after 90 days by default** (30 days, 1 year or never are the other choices). Per-day totals let old days be removed without losing recent ones.
 - **Sites only** keeps origins instead of full addresses, and folds existing records into their sites.
-- `PRIVACY.md`: a privacy policy, shipped in each zip (date and contact to fill in).
+- A privacy policy, now the readme's Privacy section, with questions taken through GitHub issues.
 
 ### Fixed
 - **A navigation could begin twice, and a reload be missed, with page history on.** The new view was set up only after the page being left had been written to the ledger, and the new document's first message could arrive in between. Found by the browser test.

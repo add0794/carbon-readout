@@ -54,47 +54,41 @@ Nothing to click while browsing. Drag the badge anywhere, or pick a corner or ed
 
 ## Install and share
 
-Carbon Readout is one file, **`carbon-readout.zip`**, for Chrome (also Edge and Brave) and Firefox 140 or newer. It is not on either browser's store: each person loads it into their own browser, and to share it you send them the zip. Its `INSTALL.txt` gives these steps in plain terms.
+The extension is the **`carbon-readout/`** folder, for Chrome (also Edge and Brave) and Firefox 140 or newer. It is not on either browser's store: people get it from this GitHub page with **Code → Download ZIP** (or by cloning the project), then load the folder into their browser.
 
-- **Chrome, Edge, Brave:** unzip it and keep the folder somewhere it will stay. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the folder. It stays installed.
-- **Firefox:** open `about:debugging` → **This Firefox** → **Load Temporary Add-on…** and choose the zip itself. Firefox removes it on restart, so load it again each time. If the badge reads `0 mg` on every page, turn on **Access your data for all websites** under **Permissions** in `about:addons`.
+- **Chrome, Edge, Brave:** unzip the download and keep it somewhere it will stay. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the **`carbon-readout`** folder inside it. It stays installed.
+- **Firefox:** open `about:debugging` → **This Firefox** → **Load Temporary Add-on…** and choose **`carbon-readout/manifest.json`**. Firefox removes it on restart, so load it again each time. If the badge reads `0 mg` on every page, turn on **Access your data for all websites** under **Permissions** in `about:addons`.
 
-There are no automatic updates: for a new version, replace the folder and click reload (Chrome) or load the new zip (Firefox).
+Either way, choose the `carbon-readout` folder itself, not the project folder around it: that is where `manifest.json` is.
+
+There are no automatic updates: for a new version, download again, replace the folder and click reload (Chrome) or load it again (Firefox).
 
 **Expected warnings.** One manifest serves both browsers, so each lists the other's settings as warnings: Chrome shows an **Errors** button with two lines about `background.scripts` and `sidebar_action`, and Firefox two about `sidePanel` and `side_panel`. The extension works normally.
 
-Keeping it installed in Firefox would need it signed by Mozilla, which can be done without a public listing but needs an add-on ID in `browser_specific_settings` in the zip's `manifest.json`.
+Keeping it installed in Firefox would need it signed by Mozilla, which can be done without a public listing but needs an add-on ID in `browser_specific_settings` in `carbon-readout/manifest.json`.
 
 ---
 
-## What's in the zip
+## What's in the folder
 
 ```
-carbon-readout.zip
+carbon-readout/
 ├── manifest.json         one manifest for Chrome and Firefox; the version is written here
 ├── panel.html            side panel
 ├── present.html          meeting view
 ├── audit.html            site audit report
 ├── assessment.html       assessment of your own browsing
-├── src/
-│   ├── model.js          the carbon maths, grades and equivalents
-│   ├── background.js     counts bytes, holds sessions per window, audits
-│   ├── content.js        runs in every page, draws the badge
-│   ├── panel.js, present.js, audit.js, assessment.js
-│   └── grids.js          grid intensity by country and region
-├── INSTALL.txt           install steps for both browsers
-└── PRIVACY.md            privacy policy
+└── src/
+    ├── model.js          the carbon maths, grades and equivalents
+    ├── background.js     counts bytes, holds sessions per window, audits
+    ├── content.js        runs in every page, draws the badge
+    ├── panel.js, present.js, audit.js, assessment.js
+    └── grids.js          grid intensity by country and region
 ```
 
 There is no build step and nothing to install: the files run as they are.
 
-**Changing it.** Unzip it, edit the files, change `version` in `manifest.json`, and zip the folder's contents again with the files at the top of the zip (Firefox needs `manifest.json` there), for example:
-
-```bash
-cd carbon-readout && zip -r -X ../carbon-readout.zip . -x '.*'
-```
-
-Load the unzipped folder in Chrome to try each change: click reload on the extension after editing.
+**Changing it.** Edit the files in `carbon-readout/` and change `version` in `manifest.json`. With the folder loaded in Chrome, click reload on the extension to try each change.
 
 The project's earlier history in git also holds the build script, tests, command-line journey check and the calibration and CO2.js cross-check tools, last present in commit `a9bf282`.
 
@@ -112,7 +106,73 @@ It is an estimate, not a measurement.
 
 ## Privacy
 
-Nothing leaves your browser unless you ask: the only request the extension makes of its own is **Check green hosting** in an audit report, which sends that one site's hostname to the Green Web Foundation. The badge and the session totals live in memory and session storage and are gone when the browser closes. The **browsing history** behind the assessment is off unless you turn it on in the panel's settings; you can keep full addresses or sites only, and it is deleted after 90 days unless you choose otherwise. The full policy is `PRIVACY.md`, inside the zip.
+Carbon Readout estimates the carbon footprint of the pages you load from the amount of data they transfer. This is what it reads, what it keeps, and where that goes.
+
+- Everything stays in your browser. Carbon Readout sends nothing to the developer, and makes one kind of network request of its own, only when you ask: **Check green hosting** in an audit report sends that one site's hostname to the Green Web Foundation.
+- It does not sell, share or transfer data, and it shows no ads.
+- The browsing history behind the assessment is **off unless you turn it on** in Settings, and you choose how much it keeps and for how long.
+
+### What the extension reads
+
+To measure a page, Carbon Readout reads, for each tab:
+
+- the address of the page and of the files it loads (images, scripts, styles, fonts and so on);
+- the size of each file as it crosses the network, and whether it came from the cache.
+
+It does not read page content, form fields, passwords, cookies or anything you type.
+
+### What it keeps, and where
+
+**While you browse (always).** Per-tab and per-window totals — bytes, visits, and which sites they came from — so the badge and the side panel can show figures. These are held in the browser's session storage and are cleared when the browser closes.
+
+**Browsing history (only if you turn it on).** When you leave a page, the assessment records:
+
+- its address (or, in **Sites only** mode, just the site, such as `https://example.com/`);
+- how much it transferred, by file type;
+- how many times you visited, and on which days.
+
+This history is stored in the browser's local extension storage, on your device only. It is deleted automatically after the period you choose in the side panel (90 days by default; 30 days, 1 year or never are the other options). Switching to Sites only folds existing records into their sites and deletes the full addresses.
+
+**Site audits (only when you start one).** When you press **Start audit** in the side panel, the extension records the pages of that one site you visit until you press **Stop audit**: each page's address, its size, and its heaviest files with their addresses and sizes. Audits are stored locally, ignore the page-history setting because starting one is an explicit choice, and are kept until you delete them in the audit report.
+
+**Site settings (only for sites you audit).** A page-weight budget, monthly page views, where visitors are, and the green-hosting result, entered in the audit report and stored locally until you delete the audit's site settings or remove the extension.
+
+**First and returning visit.** **Measure caching** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your page history.
+
+**Settings.** Your grid intensity, energy options, history choices and where the badge sits, stored locally.
+
+### Your controls
+
+In the side panel (⌘⇧E or Ctrl+Shift+E):
+
+- **Browsing history:** Off (the default), Full addresses, or Sites only.
+- **Delete history after:** 30 days, 90 days, 1 year, or never.
+- **Clear history:** deletes the browsing history immediately.
+- **Start audit / Stop audit:** records one site's pages; **Delete audit** in the report removes an audit.
+- **Reset this window's session:** clears the session totals.
+
+Removing the extension deletes everything it stored.
+
+### The green-hosting check
+
+When you press **Check green hosting** in an audit report, the extension asks the Green Web Foundation's public API (`api.thegreenwebfoundation.org`) whether that site's host runs on renewable energy. The request contains the site's hostname, such as `shop.example.com`, and nothing else: no page address, no cookies, no identifier. Your browser's IP address is visible to the Green Web Foundation, as with any web request; their privacy policy is at <https://www.thegreenwebfoundation.org/privacy-statement/>. In Firefox you are asked for permission the first time. Nothing is sent unless you press the button.
+
+### Exports
+
+The assessment and the audit report can download your figures as CSV or JSON. Those files are created on your device at your request; what happens to them afterwards is up to you.
+
+### Permissions, and why
+
+| Permission | Why |
+|---|---|
+| Access to all websites | To measure the data every page transfers and show the badge on it |
+| `webRequest` | To read the size of files the page itself cannot report |
+| `storage`, `unlimitedStorage` | To keep totals, settings and the optional history on your device |
+| `sidePanel` (Chrome) / sidebar (Firefox) | To show the panel |
+
+### Changes and contact
+
+Changes to this policy are listed in [CHANGELOG.md](CHANGELOG.md). Questions: open an issue at <https://github.com/add0794/carbon-readout/issues>.
 
 ---
 

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Carbon Readout</title>
+<style>
+  /* Light, large and calm: made to be read on a projector or a shared
+     screen from across a table. */
+  :root {
+    --bg: #f6f7f4; --card: #ffffff; --ink: #14201a; --muted: #5d6e64;
+    --line: #dfe5e0; --accent: #1f8a54;
+    --g-aplus: #13804a; --g-a: #2c9a57; --g-b: #7aa83a; --g-c: #c8a228;
+    --g-d: #d9832a; --g-e: #cf5f2c; --g-f: #b93b2c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 18px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 44px 40px 56px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 32px; }
+  .site { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; word-break: break-all; }
+  .when { color: var(--muted); font-size: 15px; white-space: nowrap; }
+  .live { color: var(--accent); font-weight: 600; }
+  .live::before { content: "● "; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+
+  .hero { display: grid; grid-template-columns: auto 1fr; gap: 36px; align-items: center;
+    background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 32px 36px; }
+  .grade { width: 150px; height: 150px; border-radius: 28px; display: grid; place-items: center;
+    color: #fff; font-size: 76px; font-weight: 800; letter-spacing: -0.04em; background: var(--muted); }
+  .verdict { font-size: 30px; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 8px; }
+  .per-visit { font-size: 20px; color: var(--muted); margin: 0; }
+  .per-visit b { color: var(--ink); }
+
+  section { margin-top: 30px; }
+  h2 { font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; font-weight: 650; }
+
+  .year { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 28px 36px; }
+  .year-total { font-size: 44px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+  .year-total small { font-size: 20px; font-weight: 500; color: var(--muted); }
+  .equivs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 22px; }
+  .eq { border-top: 3px solid var(--accent); padding-top: 10px; }
+  .eq .n { font-size: 28px; font-weight: 750; letter-spacing: -0.01em; }
+  .eq .w { color: var(--muted); font-size: 16px; }
+  .views { margin-top: 18px; color: var(--muted); font-size: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .views input { font: inherit; font-size: 16px; width: 140px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+
+  .causes { display: grid; gap: 12px; }
+  .cause { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px;
+    display: grid; grid-template-columns: 70px 1fr; gap: 18px; align-items: center; }
+  .cause .pct { font-size: 30px; font-weight: 800; color: var(--accent); text-align: right; }
+  .cause .t { font-size: 21px; font-weight: 650; }
+  .cause .d { color: var(--muted); font-size: 16px; }
+
+  .change { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 26px 36px;
+    display: flex; gap: 28px; align-items: center; }
+  .change .delta { font-size: 52px; font-weight: 800; letter-spacing: -0.03em; }
+  .change .delta.down { color: var(--accent); }
+  .change .delta.up { color: var(--g-f); }
+  .change .t { font-size: 20px; }
+  .change .d { color: var(--muted); font-size: 16px; }
+
+  .empty { color: var(--muted); font-size: 20px; padding: 40px 0; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 13px; line-height: 1.6; border-top: 1px solid var(--line); padding-top: 14px; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; }
+    .equivs { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body { background: #fff; }
+    .views input { border: 0; }
+    .live::before { content: ""; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="site" id="site">Carbon Readout</div>
+    <div class="when" id="when"></div>
+  </header>
+
+  <div class="empty" id="empty" hidden></div>
+
+  <div id="content" hidden>
+    <div class="hero">
+      <div class="grade" id="grade" role="img" aria-label="Grade">–</div>
+      <div>
+        <p class="verdict" id="verdict"></p>
+        <p class="per-visit" id="per-visit"></p>
+      </div>
+    </div>
+
+    <section id="year-section">
+      <h2>A year of visits</h2>
+      <div class="year">
+        <p class="year-total" id="year-total"></p>
+        <div class="equivs" id="equivs"></div>
+        <label class="views">Visits a month
+          <input type="number" id="views" min="0" step="1000" placeholder="e.g. 50000" />
+          <span id="views-hint"></span>
+        </label>
+      </div>
+    </section>
+
+    <section id="change-section" hidden>
+      <h2 id="change-title">Since the last audit</h2>
+      <div class="change">
+        <div class="delta" id="delta"></div>
+        <div>
+          <div class="t" id="change-text"></div>
+          <div class="d" id="change-detail"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="causes-section">
+      <h2>What makes it heavy</h2>
+      <div class="causes" id="causes"></div>
+    </section>
+
+    <footer id="method"></footer>
+  </div>
+</div>
+<script src="src/model.js"></script>
+<script src="src/grids.js"></script>
+<script src="src/present.js"></script>
+</body>
+</html>
