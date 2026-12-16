@@ -33,7 +33,7 @@ Press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side
 - **What makes it heavy:** up to three causes in plain words, such as "Video and audio are 37% of every visit".
 - **Since the last audit:** with two audits of the same site, the change in weight and what it saves over a year.
 
-From the panel it shows the page you are on, live; from an audit report it shows the whole audit. Both print to PDF.
+From the panel it shows the page you are on, live; from an audit report it shows the whole audit. Either prints to PDF with the browser's Print (⌘P or Ctrl+P).
 
 **For a site you build or run, use a site audit.** In the panel, press **Start audit** on that site, browse its pages and journeys — logged-in areas and single-page apps included, which URL-based checkers cannot reach — then **Stop audit**. The report shows each page's weight and CO₂e, its ten heaviest files, how much comes from other domains (analytics, tag managers, embeds, CDNs), images over 200 KB, JPEG/PNG files that could be AVIF or WebP, and font load, with a "what to fix first" list. It prints and downloads as CSV or JSON. The panel shows the same breakdown live for whatever page you are on.
 
@@ -133,11 +133,11 @@ It does not read page content, form fields, passwords, cookies or anything you t
 
 This history is stored in the browser's local extension storage, on your device only. It is deleted automatically after the period you choose in the side panel (90 days by default; 30 days, 1 year or never are the other options). Switching to Sites only folds existing records into their sites and deletes the full addresses.
 
-**Site audits (only when you start one).** When you press **Start audit** in the side panel, the extension records the pages of that one site you visit until you press **Stop audit**: each page's address, its size, and its heaviest files with their addresses and sizes. Audits are stored locally, ignore the page-history setting because starting one is an explicit choice, and are kept until you delete them in the audit report.
+**Site audits (only when you start one).** When you press **Start audit** in the side panel, the extension records the pages of that one site you visit until you press **Stop audit**: each page's address, its size, and its heaviest files with their addresses and sizes. Audits are stored locally, ignore the browsing-history setting because starting one is an explicit choice, and are kept until you delete them in the audit report.
 
-**Site settings (only for sites you audit).** A page-weight budget, monthly page views, where visitors are, and the green-hosting result, entered in the audit report and stored locally until you delete the audit's site settings or remove the extension.
+**Site settings (only for sites you audit or present).** A page-weight budget, monthly page views, where visitors are, and the green-hosting result, entered in the audit report (monthly visits also in the meeting view). Stored locally until you remove the extension: deleting an audit does not delete its site's settings.
 
-**First and returning visit.** **Measure caching** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your page history.
+**First and returning visit.** **Measure caching** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your browsing history.
 
 **Settings.** Your grid intensity, energy options, history choices and where the badge sits, stored locally.
 
