@@ -172,11 +172,11 @@ The assessment and the audit report can download your figures as CSV or JSON. Th
 
 ### Changes and contact
 
-Changes to this policy are listed in [CHANGELOG.md](CHANGELOG.md). Questions: open an issue at <https://github.com/add0794/carbon-readout/issues>.
+Changes to this policy are made in this section. Questions: open an issue at <https://github.com/add0794/carbon-readout/issues>.
 
 ---
 
-The method, the constants, their sources and the assumptions are set out in full in **[METHODOLOGY.md](METHODOLOGY.md)**. Version history is in **[CHANGELOG.md](CHANGELOG.md)**.
+The method, the constants, their sources and the assumptions are set out in full in **[METHODOLOGY.md](METHODOLOGY.md)**.
 
 ---
 

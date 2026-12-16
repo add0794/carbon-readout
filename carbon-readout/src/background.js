@@ -2,8 +2,7 @@
    background.js — Carbon Readout
 
    Counts the bytes each tab transfers, holds per-window sessions, and writes the
-   page ledger the assessment reads. Pure logic lives in model.js; version
-   history is in CHANGELOG.md.
+   page ledger the assessment reads. Pure logic lives in model.js.
 
    VIEWS
    beginView() closes the page a tab is leaving and opens the next one. It

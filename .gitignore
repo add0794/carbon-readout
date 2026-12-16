@@ -9,3 +9,6 @@
 .vscode/
 .idea/
 Thumbs.db
+
+# The changelog is kept locally, not published
+CHANGELOG.md
