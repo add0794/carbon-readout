@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Digital sustainability assessment</title>
+<title>Your browsing — Carbon Readout</title>
 <style>
   :root {
     --bg: #0f1512;
@@ -84,6 +84,7 @@
     margin-bottom: 14px;
   }
   .controls label { color: var(--muted); font-size: 12px; display: flex; gap: 7px; align-items: center; }
+  .controls label[hidden] { display: none; }
   select, input[type="number"] {
     background: var(--card2);
     border: 1px solid var(--line);
@@ -257,6 +258,13 @@
   .tag.high { background: #3a2318; color: var(--bad); }
   .tag.med { background: #1b2c3d; color: #7fb0e0; }
   .tag.low { background: var(--line); color: var(--muted); }
+  .grade { display: inline-block; min-width: 26px; padding: 2px 5px; border-radius: 5px; text-align: center;
+    font-weight: 800; color: #fff; font-size: 11.5px; }
+  .stat .v .grade { font-size: 18px; padding: 3px 8px; margin-right: 6px; vertical-align: 3px; }
+  .g-aplus { background: #13804a; } .g-a { background: #2c9a57; } .g-b { background: #7aa83a; }
+  .g-c { background: #c8a228; } .g-d { background: #d9832a; } .g-e { background: #cf5f2c; } .g-f { background: #b93b2c; }
+  .danger-zone { display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--line); padding-top: 14px; }
+  .dim { color: var(--dim); font-size: 11.5px; }
 
   .summary {
     margin-top: 12px;
@@ -288,7 +296,7 @@
       --ink: #14181a; --muted: #5f6b70; --dim: #8b969b; --accent: #1e7a4e;
     }
     body { padding: 0; }
-    .bars-row, .controls { display: none !important; }
+    .bars-row, .controls, .danger-zone { display: none !important; }
     section { break-inside: avoid; }
   }
 </style>
@@ -297,16 +305,14 @@
 <div class="wrap">
 
   <header>
-    <h1>Digital sustainability assessment</h1>
-    <p class="subtitle">What the pages measured in this browser weigh, and what that costs.</p>
+    <h1>Your browsing</h1>
+    <p class="subtitle">What the pages you visit in this browser weigh, and what that costs. Recorded only while browsing history is on; client work belongs in site audits.</p>
   </header>
 
   <div class="bars-row">
-    <button class="primary" id="refresh">Refresh</button>
     <button id="print">Print or save as PDF</button>
     <button id="export-csv" disabled>Download CSV</button>
     <button id="export-json" disabled>Download JSON</button>
-    <button class="danger" id="clear" disabled>Clear history</button>
   </div>
 
   <div class="controls">
@@ -319,8 +325,12 @@
         <option value="90">Last 90 days</option>
       </select>
     </label>
-    <label for="grid">
-      Grid intensity (gCO₂e/kWh)
+    <label for="grid-area" title="Carbon per kWh of electricity where the energy is used. Shared with the side panel's setting.">
+      Where you are
+      <select id="grid-area"></select>
+    </label>
+    <label for="grid" id="grid-row" hidden>
+      gCO₂e/kWh
       <input type="number" id="grid" min="1" max="1200" step="1" value="458" />
     </label>
   </div>
@@ -330,24 +340,24 @@
     <h2>Overview</h2>
     <div class="grid">
       <div class="stat">
-        <div class="k">Websites assessed</div>
-        <div class="v" id="v-sites">—</div>
-        <div class="foot" id="f-sites">&nbsp;</div>
+        <div class="k">Total</div>
+        <div class="v missing" id="v-total">—</div>
+        <div class="foot" id="f-total">&nbsp;</div>
       </div>
       <div class="stat">
-        <div class="k">Pages assessed</div>
-        <div class="v" id="v-pages">—</div>
-        <div class="foot" id="f-pages">&nbsp;</div>
+        <div class="k">The same as driving</div>
+        <div class="v missing" id="v-drive">—</div>
+        <div class="foot" id="f-drive">&nbsp;</div>
       </div>
       <div class="stat">
-        <div class="k">Average weight per visit</div>
-        <div class="v missing" id="v-weight">—</div>
-        <div class="foot" id="f-weight">&nbsp;</div>
+        <div class="k">Or charging a phone</div>
+        <div class="v missing" id="v-phone">—</div>
+        <div class="foot" id="f-phone">&nbsp;</div>
       </div>
       <div class="stat">
-        <div class="k">Average carbon per visit</div>
-        <div class="v missing" id="v-carbon">—</div>
-        <div class="foot" id="f-carbon">&nbsp;</div>
+        <div class="k">Your average page</div>
+        <div class="v missing" id="v-avg">—</div>
+        <div class="foot" id="f-avg">&nbsp;</div>
       </div>
     </div>
 
@@ -360,13 +370,26 @@
   </section>
 
   <section>
-    <h2>Payload by type</h2>
+    <h2>What the pages are made of</h2>
     <div id="type-bars"></div>
   </section>
 
   <section>
-    <h2>What to look at</h2>
-    <div id="recs"></div>
+    <h2>Where it comes from</h2>
+    <div class="wrap-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Site</th>
+            <th class="num" title="Its average page, A+ to F (Sustainable Web Design rating)">Grade</th>
+            <th class="num" title="Its share of your total in this period">Share</th>
+            <th class="num">CO₂e</th>
+            <th class="num">Visits</th>
+          </tr>
+        </thead>
+        <tbody id="sources"></tbody>
+      </table>
+    </div>
   </section>
 
   <section>
@@ -376,9 +399,9 @@
         <thead>
           <tr>
             <th>Page</th>
-            <th class="num" title="The full download on the most recent measured visit">Last load</th>
-            <th class="num" title="Everything the page has transferred ÷ the visits that produced bytes. A cache-served revisit transfers nothing and lowers it.">Avg / visit</th>
-            <th class="num" id="th-co2" title="That average at your grid setting">CO₂e / visit</th>
+            <th class="num" title="A+ to F, by size per visit (Sustainable Web Design rating)">Grade</th>
+            <th class="num" title="Everything the page has transferred ÷ the visits that produced bytes. A cache-served revisit transfers nothing and lowers it. The last load is in each row's hover text.">Size per visit</th>
+            <th class="num" id="th-co2" title="That size at your setting">CO₂e per visit</th>
             <th class="num" title="Every load, cache hits included">Visits</th>
           </tr>
         </thead>
@@ -387,11 +410,17 @@
     </div>
   </section>
 
+  <section class="danger-zone">
+    <button class="danger" id="clear" disabled>Clear history</button>
+    <span class="dim">Deletes every page recorded here. Audits stay.</span>
+  </section>
+
   <p class="footnote" id="stamp">&nbsp;</p>
 
 </div>
 
 <script src="src/model.js"></script>
+<script src="src/grids.js"></script>
 <script src="src/assessment.js"></script>
 </body>
 </html>

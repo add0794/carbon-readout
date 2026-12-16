@@ -2,7 +2,7 @@
 
 A free extension that shows roughly how much carbon dioxide the web page you are looking at has used.
 
-![badge](https://img.shields.io/badge/version-8.19.0-5ed18f)
+![badge](https://img.shields.io/badge/version-8.20.0-5ed18f)
 
 Chrome 116+ and Firefox 140+. Safari is not supported.
 
@@ -46,7 +46,7 @@ The report also holds the site's own settings and what follows from them:
 - **Where visitors are.** Set an audience mix of countries and regions; the report uses its weighted grid intensity.
 - **Green hosting.** **Check green hosting** asks the Green Web Foundation about that one site; a verified green host drops data-centre running emissions, as the model specifies.
 
-Press ⌘⇧A (Ctrl+Shift+A), or **Assessment** under Settings in the panel, for the assessment: every page you have left, averaged per visit (once you turn on browsing history in Settings; it is off by default), filterable by period, with type breakdown and recommendations. It is for your own browsing, not client work. It prints to PDF and downloads as CSV or JSON.
+Press ⌘⇧A (Ctrl+Shift+A), or **Your browsing** under Settings → Your browsing history in the panel, for the page about your own browsing (once you turn on browsing history; it is off by default): the total for a period, as CO₂e, km driven and phone charges; your average page and its grade; what the pages are made of; the sites behind most of it, with their grades; and every page, graded, averaged per visit. Choose the period and where you are at the top. It is for your own browsing, not client work. It prints to PDF and downloads as CSV or JSON.
 
 Drag the badge anywhere, or pick a corner or edge under **Badge** in the panel's settings; it stays there on every site, whatever the window size. The × shrinks it to a dot on that site; click the dot to bring it back.
 
@@ -77,7 +77,7 @@ carbon-readout/
 ├── panel.html            side panel
 ├── present.html          meeting view
 ├── audit.html            site audit report
-├── assessment.html       assessment of your own browsing
+├── assessment.html       Your browsing: the page about your own browsing
 ├── src/
 │   ├── model.js          the carbon maths, grades and equivalents
 │   ├── background.js     counts bytes, holds sessions per window, audits
@@ -120,7 +120,7 @@ Carbon Readout estimates the carbon footprint of the pages you load from the amo
 
 - Everything stays in your browser. Carbon Readout sends nothing to the developer, and makes one kind of network request of its own, only when you ask: **Check green hosting** in an audit report sends that one site's hostname to the Green Web Foundation.
 - It does not sell, share or transfer data, and it shows no ads.
-- The browsing history behind the assessment is **off unless you turn it on** in Settings, and you choose how much it keeps and for how long.
+- The browsing history behind the Your browsing page is **off unless you turn it on** in Settings, and you choose how much it keeps and for how long.
 
 ### What the extension reads
 
@@ -135,7 +135,7 @@ It does not read page content, form fields, passwords, cookies or anything you t
 
 **While you browse (always).** Per-tab and per-window totals — bytes, visits, and which sites they came from — so the badge and the side panel can show figures. These are held in the browser's session storage and are cleared when the browser closes.
 
-**Browsing history (only if you turn it on).** When you leave a page, the assessment records:
+**Browsing history (only if you turn it on).** When you leave a page, the extension records:
 
 - its address (or, in **Sites only** mode, just the site, such as `https://example.com/`);
 - how much it transferred, by file type;
@@ -159,7 +159,7 @@ In the side panel (⌘⇧E or Ctrl+Shift+E), under **Settings → Your browsing 
 - **Delete history after:** 30 days, 90 days (the default), 1 year, or never.
 - **Clear history:** deletes the browsing history immediately.
 
-The last two, and the assessment, appear once browsing history is on or something is recorded.
+The last two, and the **Your browsing** button, appear once browsing history is on or something is recorded.
 
 Under **This window**, **Reset** clears this window's totals.
 
@@ -176,7 +176,7 @@ When you press **Check green hosting** in an audit report, the extension asks th
 
 ### Exports
 
-The assessment and the audit report can download your figures as CSV or JSON. Those files are created on your device at your request; what happens to them afterwards is up to you.
+The Your browsing page and the audit report can download your figures as CSV or JSON. Those files are created on your device at your request; what happens to them afterwards is up to you.
 
 ### Permissions, and why
 
@@ -195,7 +195,7 @@ Changes to this policy are made in this section, with a new date at its top. Que
 
 The method, the constants, their sources and the assumptions are set out in full in **[METHODOLOGY.md](METHODOLOGY.md)**.
 
-What changed in each version is described in the project's [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr). Earlier versions are tagged: `v8.14.0`, `v8.17.0`, `v8.18.0`.
+What changed in each version is described in the project's [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr). Earlier versions are tagged: `v8.14.0`, `v8.17.0`, `v8.18.0`, `v8.19.0`.
 
 ---
 

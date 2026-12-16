@@ -17,9 +17,9 @@ var TYPE_LABEL = {
   script: "JavaScript",
   css: "CSS",
   font: "Fonts",
-  media: "Media",
-  doc: "Documents",
-  xhr: "XHR / fetch",
+  media: "Video and audio",
+  doc: "The pages themselves",
+  xhr: "Data requests",
   beacon: "Beacons",
   other: "Other"
 };
@@ -36,7 +36,6 @@ var merged = [];        // ledger + open, unioned by URL
 var periodDays = 0;
 var grid = M.DEFAULT_GRID;
 var embodied = false;
-var gridIsUserSet = false;
 var workerVersion = "";
 var historyMode = "pages";
 
@@ -73,6 +72,17 @@ function shortPath(url) {
   } catch (e) {
     return String(url).slice(0, 60);
   }
+}
+
+/* A grade chip, coloured as on the badge and panel. */
+function gradeEl(bytes) {
+  var r = bytes > 0 ? M.gradeOf(bytes) : null;
+  var span = document.createElement("span");
+  if (!r) { span.textContent = "—"; return span; }
+  span.className = "grade g-" + r.grade.toLowerCase().replace("+", "plus");
+  span.textContent = r.grade;
+  span.title = r.lighterThan ? "Lighter than " + r.lighterThan + "% of web pages" : "Heavier than half of web pages";
+  return span;
 }
 
 /* --- the arithmetic, from model.js -------------------------------------- */
@@ -233,8 +243,8 @@ function renderScope(agg) {
       (historyMode === "pages" || historyMode === "sites"
         ? "Browse a few sites, then leave them — a page is recorded when you " +
           "navigate away or close its tab."
-        : "Page history is off. Turn it on in the side panel (⌘⇧E) under " +
-          "Settings → Page history.");
+        : "Browsing history is off. Turn it on in the side panel (⌘⇧E) under " +
+          "Settings → Your browsing history.");
     return;
   }
 
@@ -268,7 +278,7 @@ function renderMethod() {
     (embodied
       ? " plus " + M.KWH_EMB + " kWh/GB embodied (manufacturing, always at the " +
         M.GLOBAL_GRID + " gCO₂e/kWh global average), as set in the panel"
-      : ", embodied energy excluded (the panel switch adds " + M.KWH_EMB + ")") +
+      : ", making the equipment (embodied energy) excluded (the panel's setting adds " + M.KWH_EMB + ")") +
     "; grid intensity " + fmtInt(grid) + " gCO₂e/kWh" +
     (custom ? " (your setting)" : " (" + M.GRID_SOURCE + ")") +
     ". Estimated from data transferred, not measured at the socket. CPU and " +
@@ -334,134 +344,54 @@ function renderTypeBars() {
     });
 }
 
-function renderRecs(agg) {
-  var container = $("recs");
-  container.textContent = "";
+/* Where it comes from: the sites behind most of the total, each with its
+   share, its average page's grade, its CO2e and its visits. */
+function renderSources(agg) {
+  var tbody = $("sources");
+  tbody.textContent = "";
+  var sites = {};
+  merged.forEach(function (p) {
+    var bytes = p.bytesTotal + p.openBytes;
+    if (!(bytes > 0)) return;
+    var key = p.host || p.url;
+    var s = sites[key] || (sites[key] = { host: key, bytes: 0, visits: 0 });
+    s.bytes += bytes;
+    s.visits += Math.max(1, p.visits);
+  });
+  var list = Object.keys(sites).map(function (k) { return sites[k]; })
+    .sort(function (a, b) { return b.bytes - a.bytes; }).slice(0, 5);
 
-  var types = byType();
-  var total = typeTotal();
-
-  function share(t) { return total ? (types[t] || 0) / total : 0; }
-
-  var items = [];
-  var avgReady = agg.averageReady;
-
-  if (!agg.measuredPages) {
-    items.push({
-      title: "Nothing to recommend yet",
-      why: "Recommendations follow measured byte shares. Browse a few sites and " +
-        "leave the pages — a page is recorded when you navigate away from it — " +
-        "and this section fills itself.",
-      impact: "No pages measured",
-      tag: "None", cls: "low"
-    });
-  } else {
-    if (share("image") >= 0.4) {
-      items.push({
-        title: "Re-encode and resize the image payload",
-        why: "Images are the largest share of bytes by a wide margin. Serve " +
-          "correctly sized images, prefer AVIF or WebP, and lazy-load anything " +
-          "below the fold.",
-        impact: "Images: " + (share("image") * 100).toFixed(0) + "% of " +
-          fmtBytes(total) + " measured",
-        tag: "High", cls: "high"
-      });
-    } else if (share("image") > 0.15) {
-      items.push({
-        title: "Check image sizing",
-        why: "Images are a meaningful share but not dominant. Worth a pass on " +
-          "the heaviest pages rather than a site-wide re-encode.",
-        impact: "Images: " + (share("image") * 100).toFixed(0) + "% of " +
-          fmtBytes(total),
-        tag: "Medium", cls: "med"
-      });
-    }
-
-    if (share("script") >= 0.3) {
-      items.push({
-        title: "Audit third-party scripts",
-        why: "Scripts are a large share of the payload. Third-party tags — " +
-          "analytics, tag managers, chat widgets — are usually the removable " +
-          "part; first-party bundles are the compressible part.",
-        impact: "JavaScript: " + (share("script") * 100).toFixed(0) + "% of " +
-          fmtBytes(total),
-        tag: "High", cls: "high"
-      });
-    }
-
-    if (share("font") >= 0.1) {
-      items.push({
-        title: "Subset and consolidate fonts",
-        why: "Fonts are heavy for what they deliver. Load fewer weights, " +
-          "restrict character sets, and avoid loading the same family twice.",
-        impact: "Fonts: " + (share("font") * 100).toFixed(0) + "% of " +
-          fmtBytes(total),
-        tag: "Medium", cls: "med"
-      });
-    }
-
-    if (share("media") >= 0.2) {
-      items.push({
-        title: "Stop autoplay and defer video",
-        why: "Video dominates wherever it appears, and autoplay makes it " +
-          "unavoidable. Load a poster frame and start playback only on intent.",
-        impact: "Media: " + (share("media") * 100).toFixed(0) + "% of " +
-          fmtBytes(total),
-        tag: "High", cls: "high"
-      });
-    }
-
-    items.push({
-      title: "Set a page weight budget",
-      why: "The cheapest permanent saving is a limit nobody is allowed to " +
-        "exceed. Pick a threshold below the current average and fail the build " +
-        "when a page crosses it.",
-      impact: avgReady
-        ? "Current average: " + fmtBytes(agg.averageBytes) + " per measured visit"
-        : "Average appears at " + M.MIN_MEASURED_PAGES + " measured pages",
-      tag: "Medium", cls: "med"
-    });
-
-    if (grid !== M.DEFAULT_GRID) {
-      items.push({
-        title: "Host where the electricity is cleaner",
-        why: "The carbon figure is bytes multiplied by grid intensity. Moving " +
-          "the same pages to a lower-carbon grid cuts the reported footprint " +
-          "without touching a line of code.",
-        impact: "Grid set to " + fmtInt(grid) + " gCO₂e/kWh",
-        tag: "Low", cls: "low"
-      });
-    }
+  if (!list.length) {
+    var tr = document.createElement("tr");
+    var td = document.createElement("td");
+    td.colSpan = 5; td.className = "empty"; td.style.border = "0";
+    td.textContent = "Nothing measured in this period.";
+    tr.appendChild(td); tbody.appendChild(tr);
+    return;
   }
 
-  items.forEach(function (it) {
-    var div = document.createElement("div");
-    div.className = "rec";
-
-    var body = document.createElement("div");
-    body.className = "body";
-
-    var title = document.createElement("div");
-    title.className = "title";
-    title.textContent = it.title;
-
-    /* The reasoning is a hover away; the card says what and how much. */
-    div.title = it.why;
-
-    var impact = document.createElement("div");
-    impact.className = "impact";
-    impact.textContent = it.impact;
-
-    body.appendChild(title);
-    body.appendChild(impact);
-
-    var tag = document.createElement("span");
-    tag.className = "tag " + it.cls;
-    tag.textContent = it.tag;
-
-    div.appendChild(body);
-    div.appendChild(tag);
-    container.appendChild(div);
+  list.forEach(function (s) {
+    var tr = document.createElement("tr");
+    var tdHost = document.createElement("td");
+    tdHost.className = "page";
+    var h = document.createElement("span");
+    h.className = "host"; h.textContent = s.host;
+    tdHost.appendChild(h);
+    var tdGrade = document.createElement("td");
+    tdGrade.className = "num";
+    tdGrade.appendChild(gradeEl(s.bytes / s.visits));
+    var tdShare = document.createElement("td");
+    tdShare.className = "num";
+    tdShare.textContent = Math.round((s.bytes / agg.bytesTotal) * 100) + "%";
+    var tdCo2 = document.createElement("td");
+    tdCo2.className = "num";
+    tdCo2.textContent = fmtMass(co2(s.bytes));
+    tdCo2.title = fmtBytes(s.bytes) + " in this period";
+    var tdVisits = document.createElement("td");
+    tdVisits.className = "num"; tdVisits.style.color = "#8b969b";
+    tdVisits.textContent = "×" + s.visits;
+    [tdHost, tdGrade, tdShare, tdCo2, tdVisits].forEach(function (td) { tr.appendChild(td); });
+    tbody.appendChild(tr);
   });
 }
 
@@ -510,36 +440,31 @@ function renderPages() {
 
     tr.appendChild(pageCell(p.url, p.host));
 
-    /* Last measured load. An open page that has never been left shows a dash. */
-    var tdLast = document.createElement("td");
-    tdLast.className = "num";
-    if (p.bytes > 0) {
-      tdLast.textContent = fmtBytes(p.bytes);
-    } else {
-      tdLast.textContent = p.isOpen ? "open" : "not measured";
-      tdLast.style.color = "#8b969b";
-      tdLast.style.fontWeight = "400";
-      tdLast.title = p.isOpen
-        ? "Still open, so this load has not been recorded yet."
-        : "Every load of this page came from cache; nothing crossed the network.";
-    }
-    tr.appendChild(tdLast);
-
     /* A page whose bytes total is zero contributes neither bytes nor a divisor. */
     var cumulative = p.bytesTotal + p.openBytes;
     var divisor = cumulative > 0 ? Math.max(1, p.visits) : null;
     var avg = divisor ? cumulative / divisor : null;
 
+    var tdGrade = document.createElement("td");
+    tdGrade.className = "num";
+    tdGrade.appendChild(gradeEl(avg));
+    tr.appendChild(tdGrade);
+
     var tdAvg = document.createElement("td");
     tdAvg.className = "num";
     if (avg === null) {
-      tdAvg.textContent = "—";
+      tdAvg.textContent = p.isOpen ? "open" : "not measured";
       tdAvg.style.color = "#8b969b";
+      tdAvg.style.fontWeight = "400";
+      tdAvg.title = p.isOpen
+        ? "Still open, so this load has not been recorded yet."
+        : "Every load of this page came from cache; nothing crossed the network.";
     } else {
       tdAvg.textContent = fmtBytes(avg);
       tdAvg.title =
         fmtBytes(cumulative) + " ÷ " + fmtInt(divisor) +
         (divisor === 1 ? " visit" : " visits") +
+        (p.bytes > 0 ? ". Last load: " + fmtBytes(p.bytes) : "") +
         (p.isOpen ? " (includes " + fmtBytes(p.openBytes) + " still in flight)" : "");
     }
     tr.appendChild(tdAvg);
@@ -553,7 +478,7 @@ function renderPages() {
       tdCO2.textContent = fmtMass(co2(avg));
       tdCO2.title =
         "At " + fmtInt(grid) + " gCO₂e/kWh, " +
-        (embodied ? "operational + embodied energy." : "operational energy only.");
+        (embodied ? "including making the equipment." : "running energy only.");
     }
     tr.appendChild(tdCO2);
 
@@ -571,8 +496,8 @@ function renderPages() {
 }
 
 function renderDefinitions() {
-  $("th-co2").title = "That average at your grid setting, " +
-    (embodied ? "operational + embodied energy" : "operational energy only");
+  $("th-co2").title = "That size at " + fmtInt(grid) + " gCO₂e/kWh, " +
+    (embodied ? "including making the equipment" : "running energy only");
 }
 
 function render() {
@@ -585,24 +510,34 @@ function render() {
   var avgReady = agg.averageReady;
   var perView = avgReady ? co2(agg.averageBytes) : null;
 
-  setCard($("v-sites"), agg.pages ? fmtInt(agg.sites) : null);
-  setCard($("v-pages"), agg.pages ? fmtInt(agg.pages) : null);
-  $("f-pages").textContent = agg.visits
-    ? "Across " + fmtInt(agg.visits) +
-      (agg.visits === 1 ? " visit" : " visits") +
+  /* The total for the period, then what it is the same as. */
+  var totalG = agg.bytesTotal > 0 ? co2(agg.bytesTotal) : null;
+  var eq = totalG === null ? null : M.equivalents(totalG);
+  setCard($("v-total"), totalG === null ? null : fmtMass(totalG));
+  $("f-total").textContent = agg.pages
+    ? fmtBytes(agg.bytesTotal) + " · " + fmtInt(agg.sites) + (agg.sites === 1 ? " site" : " sites") +
+      ", " + fmtInt(agg.pages) + (agg.pages === 1 ? " page" : " pages") +
+      ", " + fmtInt(agg.visits) + (agg.visits === 1 ? " visit" : " visits") +
       (agg.openPages ? " · " + fmtInt(agg.openPages) + " open" : "")
-    : "Distinct pages";
+    : "Nothing recorded yet";
+  setCard($("v-drive"), eq ? M.formatDistance(eq.metresDriven) : null);
+  $("f-drive").textContent = eq ? "In a petrol car (US EPA)" : "\u00a0";
+  setCard($("v-phone"), eq ? (eq.phoneCharges < 10 ? eq.phoneCharges.toFixed(1) : fmtInt(eq.phoneCharges)) : null,
+    eq ? (eq.phoneCharges >= 0.95 && eq.phoneCharges < 1.05 ? "charge" : "charges") : "");
+  $("f-phone").textContent = eq ? "Smartphone charges (US EPA)" : "\u00a0";
 
-  setCard($("v-weight"), avgReady ? fmtBytes(agg.averageBytes) : null);
-  $("f-weight").textContent = avgReady
-    ? "Per measured visit"
-    : "Appears at " + M.MIN_MEASURED_PAGES + " measured pages (" +
+  var avgEl = $("v-avg");
+  if (avgReady) {
+    avgEl.className = "v";
+    avgEl.textContent = "";
+    avgEl.appendChild(gradeEl(agg.averageBytes));
+    avgEl.appendChild(document.createTextNode(fmtBytes(agg.averageBytes)));
+    $("f-avg").textContent = fmtMass(perView) + " CO₂e a visit";
+  } else {
+    setCard(avgEl, null);
+    $("f-avg").textContent = "Appears at " + M.MIN_MEASURED_PAGES + " measured pages (" +
       fmtInt(agg.measuredPages) + " so far)";
-
-  setCard($("v-carbon"), perView === null ? null : fmtMass(perView));
-  $("f-carbon").textContent = avgReady
-    ? "At " + fmtInt(grid) + " gCO₂e/kWh"
-    : "Same threshold";
+  }
 
   $("clear").disabled = !allPages.length;
   $("export-csv").disabled = !agg.pages;
@@ -612,11 +547,11 @@ function render() {
   $("stamp").textContent =
     (periodDays ? "Last " + periodDays + " days" : "All time") +
     " · " + fmtInt(grid) + " gCO₂e/kWh" +
-    (embodied ? " · operational + embodied" : " · operational only") +
+    (embodied ? " · including making the equipment" : " · running energy only") +
     (workerVersion ? " · extension " + workerVersion : "");
 
   renderTypeBars();
-  renderRecs(agg);
+  renderSources(agg);
   renderPages();
   renderDefinitions();
 }
@@ -633,12 +568,10 @@ function fetchFromExtension() {
       embodied = Boolean(res.settings.embodied);
       historyMode = res.settings.history || "unset";
 
-      if (!gridIsUserSet) {
-        var g = Number(res.settings.grid);
-        if (g > 0) {
-          grid = g;
-          $("grid").value = g;
-        }
+      var g = Number(res.settings.grid);
+      if (g > 0 && g !== grid && document.activeElement !== $("grid")) {
+        grid = g;
+        showGrid();
       }
     }
 
@@ -651,21 +584,41 @@ function fetchFromExtension() {
 
 /* --- wiring -------------------------------------------------------------- */
 
-$("grid").addEventListener("input", function () {
-  var v = Number($("grid").value);
-  if (!isFinite(v) || v < 1) return;
-  grid = Math.min(M.MAX_GRID, v);
-  gridIsUserSet = true;
+/* Where you are: the same list, and the same stored setting, as the panel. */
+(function () {
+  var sel = $("grid-area");
+  var grids = (globalThis.CR_GRIDS && globalThis.CR_GRIDS.data) || {};
+  sel.appendChild(new Option("World average, 2025 (" + M.DEFAULT_GRID + ")", String(M.DEFAULT_GRID)));
+  Object.keys(grids).map(function (k) { return grids[k]; })
+    .filter(function (a) { return a.name !== "World"; })
+    .sort(function (a, b) { return a.name.localeCompare(b.name); })
+    .forEach(function (a) { sel.appendChild(new Option(a.name + " (" + a.g + ")", String(a.g))); });
+  sel.appendChild(new Option("A number of your own…", "custom"));
+})();
+
+function showGrid() {
+  $("grid").value = grid;
+  var match = [].slice.call($("grid-area").options).filter(function (o) { return o.value === String(grid); })[0];
+  $("grid-area").value = match ? match.value : "custom";
+  $("grid-row").hidden = Boolean(match);
+}
+
+function saveGrid(v) {
+  grid = v;
+  chrome.runtime.sendMessage({ type: "save-settings", settings: { grid: v } });
   render();
+}
+
+$("grid-area").addEventListener("change", function () {
+  if ($("grid-area").value === "custom") { $("grid-row").hidden = false; $("grid").focus(); return; }
+  saveGrid(Number($("grid-area").value));
+  showGrid();
 });
 
 $("grid").addEventListener("change", function () {
   var v = Math.min(M.MAX_GRID, Math.max(1, Number($("grid").value) || M.DEFAULT_GRID));
-  grid = v;
-  gridIsUserSet = true;
   $("grid").value = v;
-  chrome.runtime.sendMessage({ type: "save-settings", settings: { grid: v } });
-  render();
+  saveGrid(v);
 });
 
 $("period").addEventListener("change", function () {
@@ -686,9 +639,9 @@ $("clear").addEventListener("click", function () {
   if (!n) return;
 
   var ok = window.confirm(
-    "Delete the ledger for " + fmtInt(n) +
-    (n === 1 ? " recorded page" : " recorded pages") +
-    "?\n\nThis cannot be undone. Open tabs are not affected."
+    "Delete your browsing history (" + fmtInt(n) +
+    (n === 1 ? " page" : " pages") +
+    ")?\n\nThis cannot be undone. Audits and open tabs stay."
   );
   if (!ok) return;
 
@@ -728,6 +681,7 @@ function exportRows() {
       visits: p.visits || 0,
       avgBytesPerVisit: Math.round(avg),
       gCO2ePerVisit: Number(co2(avg).toFixed(6)),
+      grade: avg > 0 ? M.gradeOf(avg).grade : "",
       open: Boolean(p.isOpen)
     };
   });
@@ -764,7 +718,7 @@ $("export-json").addEventListener("click", function () {
     formula: M.formula(grid, embodied),
     periodDays: periodDays || null,
     gridGCO2ePerKWh: grid,
-    gridSource: grid === M.DEFAULT_GRID ? M.GRID_SOURCE : "user setting",
+    gridSource: grid === M.DEFAULT_GRID ? M.GRID_SOURCE : ($("grid-area").value === "custom" ? "user setting" : $("grid-area").selectedOptions[0].text + ", " + globalThis.CR_GRIDS.source),
     operationalKWhPerGB: M.KWH_OPS,
     embodied: embodied,
     embodiedKWhPerGB: embodied ? M.KWH_EMB : 0,
@@ -774,7 +728,6 @@ $("export-json").addEventListener("click", function () {
   }, null, 2));
 });
 
-$("refresh").addEventListener("click", fetchFromExtension);
 $("print").addEventListener("click", function () { window.print(); });
 
 /* --- polling -------------------------------------------------------------
@@ -805,7 +758,7 @@ document.addEventListener("visibilitychange", function () {
 
 /* --- boot ---------------------------------------------------------------- */
 
-$("grid").value = M.DEFAULT_GRID;
+showGrid();
 
 chrome.storage.local.get({ assessmentPeriodDays: 0 }, function (local) {
   periodDays = Number(local.assessmentPeriodDays) || 0;
