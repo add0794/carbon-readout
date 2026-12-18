@@ -35,14 +35,14 @@ Click the badge, press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar i
 
 From the panel it shows the page you are on, live; from an audit report it shows the whole audit. Either prints to PDF with the browser's Print (⌘P or Ctrl+P).
 
-**For a site you build or run, use a site audit.** In the panel, press **Start audit** on that site, browse its pages and journeys — logged-in areas and single-page apps included, which URL-based checkers cannot reach — then **Stop audit**. The report shows each page's weight and CO₂e, its ten heaviest files, how much comes from other domains (analytics, tag managers, embeds, CDNs), images over 200 KB, JPEG/PNG files that could be AVIF or WebP, and font load, with a "what to fix first" list. It prints and downloads as CSV or JSON. The panel shows the same breakdown live for whatever page you are on.
+**For a site you build or run, use a site audit.** In the panel, press **Start audit** on that site, browse its pages and journeys — logged-in areas and single-page apps included, which URL-based checkers cannot reach — then **Stop audit**. The report shows each page's weight and CO₂e, its ten heaviest files, how much comes from other domains (analytics, tag managers, embeds, CDNs), images over 200 KB, JPEG/PNG files that could be AVIF or WebP, and font load, with the site's grade and a "what to fix first" list near the top; this site's settings fold away at the bottom. It prints and downloads as CSV or JSON. The panel shows the same breakdown live for whatever page you are on.
 
 The report also holds the site's own settings and what follows from them:
 
 - **Budget.** Set a page-weight budget: pages over it are flagged in the report, and the badge turns amber within 20% of it and red over it on that site.
 - **First and returning visits.** **Measure caching** in the panel loads a page without and then with the cache, so you see what caching saves; an audit keeps the figures for each page.
-- **Before and after.** Run a second audit after a change and **Compare with** the first: page-by-page change in weight and CO₂e, averaged over the pages in both.
-- **A year of visits.** Enter monthly page views for a yearly CO₂e estimate, with the range caching makes once pages are measured.
+- **Before and after.** Run a second audit after a change and tick **Compare with** under the audit's name, which names the other audit of that site for you: page-by-page change in weight and CO₂e, averaged over the pages in both.
+- **A year of visits.** Enter monthly page views (under **This site's settings**) for a yearly CO₂e estimate, as kilometres driven, with the range caching makes once pages are measured.
 - **Where visitors are.** Set an audience mix of countries and regions; the report uses its weighted grid intensity.
 - **Green hosting.** **Check green hosting** asks the Green Web Foundation about that one site; a verified green host drops data-centre running emissions, as the model specifies.
 
@@ -164,7 +164,7 @@ Under **This window**, **Reset** clears this window's totals.
 
 Elsewhere:
 
-- **Start audit / Stop audit,** at the top of the panel, records one site's pages. **Delete audit** in the audit report removes an audit.
+- **Start audit / Stop audit,** at the top of the panel, records one site's pages. **Delete this audit**, under **This site's settings** at the bottom of the audit report, removes an audit.
 - **Clear this site's settings,** in an audit report, removes that site's budget, page views, visitor mix and green-hosting result.
 
 Removing the extension deletes everything it stored.

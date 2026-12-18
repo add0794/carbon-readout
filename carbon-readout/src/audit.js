@@ -91,10 +91,11 @@ async function loadAudit(id) {
   const res = await send({ type: "audit-get", id });
   if (!res?.meta) return;
   current = { meta: res.meta, pages: res.pages || [] };
-  baseline = null;
-  fillCompare();
+  await fillCompare();
   const key = `site:${res.meta.host}`;
   site = (await chrome.storage.local.get(key))[key] || {};
+  /* Open while nothing is set, so a new site's budget and views are found. */
+  $("settings-fold").open = !site.budgetBytes && !site.monthlyViews;
   history.replaceState(null, "", `#${id}`);
   render();
 }
@@ -106,8 +107,11 @@ function render() {
   const s = M.summariseAudit(pages);
 
   $("meta").textContent =
-    `${meta.host} · ${fmtDate(meta.startedAt)} → ` +
-    (meta.stoppedAt ? fmtDate(meta.stoppedAt) : "still running") +
+    `${meta.host} · ` +
+    /* formatRange writes the date once when both times fall on the same day. */
+    (meta.stoppedAt
+      ? new Intl.DateTimeFormat([], { dateStyle: "medium", timeStyle: "short" }).formatRange(meta.startedAt, meta.stoppedAt)
+      : `${fmtDate(meta.startedAt)} → still running`) +
     ` · ${plural(s.visits, "visit")}` +
     (meta.truncated ? " · stopped adding pages at 1,000" : "");
 
@@ -115,8 +119,17 @@ function render() {
   $("f-pages").textContent = plural(s.visits, "visit");
   $("c-avg").textContent = s.averageBytes ? M.formatBytes(s.averageBytes) : "—";
   $("f-avg").textContent = s.averageBytes
-    ? `${M.formatCO2(co2(s.averageBytes))} CO₂e at ${reportGrid()} gCO₂e/kWh`
+    ? `${M.formatCO2(co2(s.averageBytes))} CO₂e`
     : "nothing measured";
+  /* Graded on a first visit, as the meeting view does, so both show the same letter. */
+  const r = M.gradeOf(s.fullLoadAverage, green());
+  $("c-grade").hidden = !r;
+  $("c-grade").textContent = r ? r.grade : "";
+  $("c-grade").className = "grade" + (r ? " g-" + r.grade.toLowerCase().replace("+", "plus") : "");
+  $("c-grade").title = r ? `Sustainable Web Design rating, graded on a first visit (${M.formatBytes(s.fullLoadAverage)})` : "";
+  $("f-rank").textContent = r
+    ? (r.lighterThan > 50 ? `Lighter than ${r.lighterThan}% of web pages` : "Heavier than half of web pages")
+    : "";
   $("c-other").textContent = s.bytesTotal ? pct(s.otherDomainShare) : "—";
   $("c-heavy").textContent = String(s.heavyImageCount);
   $("f-heavy").textContent = s.legacyImageCount
@@ -197,11 +210,14 @@ function renderFindings(s) {
     ));
   }
 
-  if (s.legacyImageCount) {
+  /* Images already under Resize are not listed again. */
+  const resized = new Set(s.heavyImages.map((f) => f.url));
+  const legacy = s.legacyImages.filter((f) => !resized.has(f.url));
+  if (legacy.length) {
     box.append(finding(
-      `Convert ${plural(s.legacyImageCount, "JPEG/PNG image")} to a modern format`,
+      `Convert ${plural(legacy.length, s.heavyImageCount ? "other JPEG/PNG image" : "JPEG/PNG image")} to a modern format`,
       "AVIF and WebP are typically 25–50% smaller than JPEG or PNG at the same quality, and every current browser supports them.",
-      files(s.legacyImages)
+      files(legacy)
     ));
   }
 
@@ -239,15 +255,18 @@ function renderPages(pages) {
     const split = (p.sameSiteTotal || 0) + (p.otherDomainTotal || 0);
     const tr = el("tr", null, "page");
     tr.title = p.url;
+    /* Over or near the budget in words too, not by colour alone. */
+    const status = M.budgetStatus(p.lastLoad?.total, site.budgetBytes) || "";
+    const last = el("td", p.lastLoad ? M.formatBytes(p.lastLoad.total) : "not measured", "num " + status);
+    if (status === "over" || status === "near") last.append(el("span", status, "tag"));
     tr.append(
       el("td", label(p.url), "path"),
-      el("td", p.lastLoad ? M.formatBytes(p.lastLoad.total) : "not measured",
-        "num " + (M.budgetStatus(p.lastLoad?.total, site.budgetBytes) || "")),
+      last,
       el("td", avg ? M.formatBytes(avg) : "—", "num"),
       el("td", avg ? M.formatCO2(co2(avg)) : "—", "num"),
       el("td", p.cold > 0 ? `${M.formatBytes(p.cold)} · ${M.formatBytes(p.warm)}` : "—", "num"),
       el("td", split ? pct(p.otherDomainTotal / split) : "—", "num"),
-      el("td", `×${p.visits}`, "num")
+      el("td", String(p.visits), "num")
     );
 
     const detail = el("tr", null, "detail");
@@ -288,36 +307,39 @@ function avgOf(p) {
 
 /* --- before and after ---------------------------------------------------------- */
 
-/* Earlier audits of the same site, newest first. */
-function fillCompare() {
-  const sel = $("compare");
-  sel.textContent = "";
-  const none = el("option", "Compare with…");
-  none.value = "";
-  sel.append(none);
-  for (const a of audits) {
-    if (a.id === current.meta.id || !M.sameSite(a.host, current.meta.host)) continue;
-    const o = el("option", `${a.name} · ${new Date(a.startedAt).toLocaleDateString()}`);
-    o.value = a.id;
-    sel.append(o);
-  }
-  sel.disabled = sel.options.length < 2;
-  sel.title = sel.disabled ? "Run another audit of this site to compare before and after." : "";
-}
-
-$("compare").addEventListener("change", async (e) => {
+/* One switch, naming the opposite audit: the same site's audit just before
+   this one, or for the earliest, the one just after. */
+let opposite = null;
+async function fillCompare() {
+  const others = audits
+    .filter((a) => a.id !== current.meta.id && M.sameSite(a.host, current.meta.host))
+    .sort((a, b) => a.startedAt - b.startedAt);
+  opposite = others.filter((a) => a.startedAt <= current.meta.startedAt).pop() || others[0] || null;
+  $("compare-field").hidden = !opposite;
   baseline = null;
-  if (e.target.value) {
-    const res = await send({ type: "audit-get", id: e.target.value });
+  if (!opposite) return;
+  $("compare-name").textContent =
+    `Compare with "${opposite.name}" (${new Date(opposite.startedAt).toLocaleDateString([], { dateStyle: "medium" })})`;
+  if ($("compare").checked) {
+    const res = await send({ type: "audit-get", id: opposite.id });
     if (res?.meta) baseline = { meta: res.meta, pages: res.pages || [] };
   }
+}
+
+$("compare").addEventListener("change", async () => {
+  await fillCompare();
   render();
 });
 
 function renderCompare() {
   $("compare-section").hidden = !baseline;
   if (!baseline) return;
-  const c = M.compareAudits(baseline.pages, current.pages);
+  /* Before is the older audit, whichever of the two is open. */
+  const [older, newer] = baseline.meta.startedAt <= current.meta.startedAt ? [baseline, current] : [current, baseline];
+  const c = M.compareAudits(older.pages, newer.pages);
+  const day = (ms) => new Date(ms).toLocaleDateString([], { dateStyle: "medium" });
+  $("cmp-before-k").textContent = `Before · ${day(older.meta.startedAt)}`;
+  $("cmp-after-k").textContent = `After · ${day(newer.meta.startedAt)}`;
   const signed = (bytes) => (bytes > 0 ? "+" : bytes < 0 ? "−" : "") + M.formatBytes(Math.abs(bytes));
   const signedCO2 = (g) => (g > 0 ? "+" : g < 0 ? "−" : "") + M.formatCO2(Math.abs(g));
 
@@ -327,13 +349,16 @@ function renderCompare() {
   $("cmp-after").textContent = c.matched ? M.formatBytes(c.afterAverage) : "—";
   $("cmp-after-f").textContent = c.matched ? `${M.formatCO2(co2(c.afterAverage))} CO₂e` : "";
   const diff = c.afterAverage - c.beforeAverage;
+  $("cmp-change").classList.toggle("worse", c.matched > 0 && diff > 0);
   $("cmp-change").textContent = c.matched && c.beforeAverage
     ? `${diff <= 0 ? "−" : "+"}${Math.abs(Math.round((diff / c.beforeAverage) * 100))}%` : "—";
   $("cmp-change-f").textContent = c.matched ? `${signed(diff)} per visit` : "no pages in both";
   $("cmp-matched").textContent = String(c.matched);
   const added = c.rows.filter((r) => r.status === "new").length;
   const gone = c.rows.filter((r) => r.status === "gone").length;
-  $("cmp-matched-f").textContent = `${added} only now · ${gone} only before`;
+  $("cmp-matched-f").textContent = !added && !gone
+    ? "same pages in both"
+    : `${added ? plural(added, "new page") : "none new"} · ${gone ? plural(gone, "page") + " dropped" : "none dropped"}`;
 
   const body = $("cmp-rows");
   body.textContent = "";
@@ -426,7 +451,7 @@ function renderAnnual(s) {
   const kg = (g) => (g / 1000).toLocaleString("en-US", { maximumFractionDigits: g < 10000 ? 1 : 0 });
   const big = $("annual");
   big.textContent = `${kg(a.grams)} kg CO₂e `;
-  big.append(el("span", `a year, for ${a.views.toLocaleString("en-US")} page views`, "unit"));
+  big.append(el("span", `a year, for ${a.views.toLocaleString("en-US")} page views · about ${M.formatDistance(M.equivalents(a.grams).metresDriven)} of driving`, "unit"));
   $("annual-note").textContent =
     `The audit's average of ${M.formatBytes(s.averageBytes)} per visit × ${a.views.toLocaleString("en-US")} views.` +
     (a.low != null

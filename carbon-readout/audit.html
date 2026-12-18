@@ -17,12 +17,21 @@
   .wrap { max-width: 960px; margin: 0 auto; }
   h1 { font-size: 24px; letter-spacing: -0.02em; margin: 0 0 6px; font-weight: 650; }
   h2 {
-    font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+    font-size: 12.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
     font-weight: 650; margin: 0 0 12px; padding-bottom: 7px; border-bottom: 1px solid var(--line);
   }
   section { margin-bottom: 26px; }
+  /* Settings fold away at the bottom: set once, then the page reads as a report. */
+  details.fold { margin-bottom: 26px; }
+  details.fold summary { cursor: pointer; list-style: none; }
+  details.fold summary::-webkit-details-marker { display: none; }
+  details.fold summary h2::after { content: " ▸"; }
+  details.fold[open] summary h2::after { content: " ▾"; }
   .meta { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0 22px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin: 14px 0 22px; }
+  .pickfield { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); }
+  .pickfield.check { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); cursor: pointer; padding-bottom: 6px; }
+  input[type="checkbox"] { accent-color: var(--accent); }
   button, select {
     background: transparent; color: var(--muted); border: 1px solid var(--line);
     border-radius: 7px; padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer;
@@ -31,12 +40,21 @@
   button:hover { color: var(--ink); border-color: var(--accent); }
   button.primary { color: var(--accent); border-color: #2f5a44; }
   button.danger:hover { color: var(--bad); border-color: var(--bad); }
+  button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible, tr.page:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
   button:disabled { opacity: 0.45; cursor: default; }
   .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
-  .card .k { font-size: 11px; color: var(--muted); }
+  .card .k { font-size: 12.5px; color: var(--muted); }
   .card .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--accent); }
-  .card .f { font-size: 11px; color: var(--dim); }
+  .card .f { font-size: 12px; color: var(--muted); }
+  /* The grade, as in the panel and meeting view: same colours, dark letters where white fails 3:1. */
+  .card .v .grade { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px;
+    font-size: 18px; font-weight: 800; color: #fff; margin-right: 8px; vertical-align: 3px; }
+  .card .g-aplus { background: #13804a; } .card .g-a { background: #2c9a57; } .card .g-b { background: #7aa83a; }
+  .card .g-c { background: #c8a228; } .card .g-d { background: #d9832a; } .card .g-e { background: #cf5f2c; } .card .g-f { background: #b93b2c; }
+  .card .v .g-a, .card .v .g-b, .card .v .g-c, .card .v .g-d, .card .v .g-e { color: #0f1512; }
   .finding { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; }
   .finding .t { font-weight: 600; }
   .finding .w { color: var(--muted); font-size: 13px; margin: 2px 0 6px; }
@@ -70,13 +88,15 @@
   .big .unit { font-size: 13px; color: var(--muted); font-weight: 400; }
   td.over, td.worse { color: var(--bad); }
   td.better { color: var(--accent); }
+  .card .v.worse { color: var(--bad); }
   td.near { color: var(--warn); }
+  td .tag { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
   .settings button { align-self: flex-start; }
   @media (max-width: 720px) { .settings { grid-template-columns: 1fr; } }
   @media (max-width: 720px) { .cards { grid-template-columns: repeat(2, 1fr); } }
   @media print {
     body { background: #fff; color: #111; padding: 0; }
-    .bar { display: none; }
+    .bar, #settings-fold { display: none; }
     .card, .finding { border-color: #ccc; background: #fff; }
     .card .v { color: #111; }
   }
@@ -88,13 +108,12 @@
   <div class="meta" id="meta">Reading audits…</div>
 
   <div class="bar">
-    <select id="pick" aria-label="Choose an audit"></select>
-    <select id="compare" aria-label="Compare with another audit"></select>
+    <label class="pickfield">Audit <select id="pick"></select></label>
+    <label class="pickfield check" id="compare-field" hidden><input type="checkbox" id="compare" /> <span id="compare-name">Compare</span></label>
     <button class="primary" id="present" title="Open the meeting view of this audit: grade, a year of visits in everyday terms, what makes it heavy, and the change since the last audit">Present</button>
     <button id="print">Print or save as PDF</button>
     <button id="export-csv">Download CSV</button>
     <button id="export-json">Download JSON</button>
-    <button class="danger" id="delete">Delete audit</button>
   </div>
 
   <div class="empty" id="none" hidden>
@@ -107,29 +126,52 @@
     <section>
       <div class="cards">
         <div class="card"><div class="k">Pages</div><div class="v" id="c-pages">—</div><div class="f" id="f-pages"></div></div>
-        <div class="card"><div class="k">Average per visit</div><div class="v" id="c-avg">—</div><div class="f" id="f-avg"></div></div>
+        <div class="card"><div class="k">Average per visit</div><div class="v"><span class="grade" id="c-grade" hidden></span><span id="c-avg">—</span></div><div class="f" id="f-rank"></div><div class="f" id="f-avg"></div></div>
         <div class="card"><div class="k">From other domains</div><div class="v" id="c-other">—</div><div class="f">third parties and CDNs</div></div>
         <div class="card"><div class="k">Images over 200 KB</div><div class="v" id="c-heavy">—</div><div class="f" id="f-heavy"></div></div>
       </div>
     </section>
 
+    <section>
+      <h2>What to fix first</h2>
+      <div id="findings"></div>
+    </section>
+
+    <section id="annual-section" hidden>
+      <h2>A year of visits</h2>
+      <p class="big" id="annual"></p>
+      <p class="note" id="annual-note"></p>
+    </section>
+
     <section id="compare-section" hidden>
       <h2 id="compare-title">Compared with</h2>
       <div class="cards">
-        <div class="card"><div class="k">Average per visit, before</div><div class="v" id="cmp-before">—</div><div class="f" id="cmp-before-f"></div></div>
-        <div class="card"><div class="k">Average per visit, now</div><div class="v" id="cmp-after">—</div><div class="f" id="cmp-after-f"></div></div>
+        <div class="card"><div class="k" id="cmp-before-k">Average per visit, before</div><div class="v" id="cmp-before">—</div><div class="f" id="cmp-before-f"></div></div>
+        <div class="card"><div class="k" id="cmp-after-k">Average per visit, after</div><div class="v" id="cmp-after">—</div><div class="f" id="cmp-after-f"></div></div>
         <div class="card"><div class="k">Change</div><div class="v" id="cmp-change">—</div><div class="f" id="cmp-change-f"></div></div>
         <div class="card"><div class="k">Pages in both</div><div class="v" id="cmp-matched">—</div><div class="f" id="cmp-matched-f"></div></div>
       </div>
       <table style="margin-top:12px">
-        <thead><tr><th>Page</th><th class="num">Before</th><th class="num">Now</th><th class="num">Change</th><th class="num">CO₂e change / visit</th></tr></thead>
+        <thead><tr><th>Page</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th><th class="num">CO₂e change / visit</th></tr></thead>
         <tbody id="cmp-rows"></tbody>
       </table>
       <p class="note">Averages compare only pages measured in both audits, so adding or dropping pages does not move them. Both audits are shown at this page's grid and settings.</p>
     </section>
 
     <section>
-      <h2>This site's settings</h2>
+      <h2>Pages</h2>
+      <table>
+        <thead><tr>
+          <th>Page</th><th class="num">Last load</th><th class="num">Avg / visit</th>
+          <th class="num">CO₂e / visit</th><th class="num">First · returning</th><th class="num">Other domains</th><th class="num">Visits</th>
+        </tr></thead>
+        <tbody id="pages"></tbody>
+      </table>
+      <p class="note">Click a page for its heaviest files from its last measured load. Files from other domains are marked in amber. "Other domains" cannot tell a site's own CDN on a separate domain from a third party.</p>
+    </section>
+
+    <details class="section fold" id="settings-fold">
+      <summary><h2>This site's settings</h2></summary>
       <div class="settings">
         <label>Page budget
           <span class="in"><input type="number" id="budget" min="0" step="50" placeholder="none" /> KB</span>
@@ -155,31 +197,12 @@
           <button class="danger" id="site-clear" type="button">Clear this site's settings</button>
           <span class="hint">Removes the budget, page views, visitor mix and green-hosting result for this site. Its audits stay.</span>
         </div>
+        <div class="field">
+          <button class="danger" id="delete" type="button">Delete this audit</button>
+          <span class="hint">Deletes this audit and its pages, after asking. Other audits and this site's settings stay.</span>
+        </div>
       </div>
-    </section>
-
-    <section id="annual-section" hidden>
-      <h2>A year of visits</h2>
-      <p class="big" id="annual"></p>
-      <p class="note" id="annual-note"></p>
-    </section>
-
-    <section>
-      <h2>What to fix first</h2>
-      <div id="findings"></div>
-    </section>
-
-    <section>
-      <h2>Pages</h2>
-      <table>
-        <thead><tr>
-          <th>Page</th><th class="num">Last load</th><th class="num">Avg / visit</th>
-          <th class="num">CO₂e / visit</th><th class="num">First · returning</th><th class="num">Other domains</th><th class="num">Visits</th>
-        </tr></thead>
-        <tbody id="pages"></tbody>
-      </table>
-      <p class="note">Click a page for its heaviest files from its last measured load. Files from other domains are marked in amber. "Other domains" cannot tell a site's own CDN on a separate domain from a third party.</p>
-    </section>
+    </details>
 
     <p class="note" id="method"></p>
   </div>
