@@ -381,14 +381,9 @@ function paintAudit(audit, host) {
 }
 
 $("audit-start").addEventListener("click", async () => {
+  /* Named by site and date; Rename in the audit report changes it. */
   const tabId = await activeTabId();
-  const host = $("site").textContent;
-  const name = window.prompt(
-    `Name this audit of ${host}:`,
-    `${host} — ${new Date().toLocaleDateString()}`
-  );
-  if (name === null) return;
-  const res = await chrome.runtime.sendMessage({ type: "audit-start", tabId, name });
+  const res = await chrome.runtime.sendMessage({ type: "audit-start", tabId });
   if (!res?.ok) window.alert(res?.error || "Could not start the audit.");
   render();
 });

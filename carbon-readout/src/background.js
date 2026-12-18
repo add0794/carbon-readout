@@ -705,6 +705,18 @@ async function getAudit(id) {
   };
 }
 
+/* A running audit's meta is rewritten on every page, from memory: rename
+   that copy too, or the next page puts the old name back. */
+async function renameAudit(id, name) {
+  const key = AUDIT_PREFIX + id;
+  const { [key]: meta } = await chrome.storage.local.get(key);
+  if (!meta) return false;
+  meta.name = name;
+  if (activeAudit?.id === id) activeAudit.name = name;
+  await chrome.storage.local.set({ [key]: activeAudit?.id === id ? activeAudit : meta });
+  return true;
+}
+
 async function deleteAudit(id) {
   if (activeAudit?.id === id) await stopAudit();
   const all = await chrome.storage.local.get(null);
@@ -1330,6 +1342,11 @@ safe("message channel", () => {
         if (msg.type === "audit-list") return { ok: true, audits: await listAudits() };
         if (msg.type === "audit-green") return { ok: true, green: await checkGreen(msg.host) };
         if (msg.type === "audit-get") return { ok: true, ...(await getAudit(msg.id)) };
+        if (msg.type === "audit-rename") {
+          const name = String(msg.name || "").trim().slice(0, 200);
+          if (!name) return { ok: false, error: "A name is needed." };
+          return { ok: await withLedger(() => renameAudit(msg.id, name)) };
+        }
         if (msg.type === "audit-delete") {
           await withLedger(() => deleteAudit(msg.id));
           return { ok: true };

@@ -76,7 +76,7 @@ async function loadList() {
   const none = !audits.length;
   $("none").hidden = !none;
   $("report").hidden = none;
-  for (const id of ["pick", "compare", "present", "print", "export-csv", "export-json", "delete", "site-clear"]) $(id).disabled = none;
+  for (const id of ["pick", "rename", "compare", "present", "print", "export-csv", "export-json", "delete", "site-clear"]) $(id).disabled = none;
   if (none) {
     $("meta").textContent = "No audits recorded.";
     return;
@@ -325,6 +325,17 @@ async function fillCompare() {
     if (res?.meta) baseline = { meta: res.meta, pages: res.pages || [] };
   }
 }
+
+$("rename").addEventListener("click", async () => {
+  const m = current?.meta;
+  if (!m) return;
+  const name = window.prompt("Name this audit:", m.name);
+  if (name === null || !name.trim() || name.trim() === m.name) return;
+  const res = await send({ type: "audit-rename", id: m.id, name: name.trim() });
+  if (!res?.ok) { window.alert(res?.error || "Could not rename the audit."); return; }
+  location.hash = m.id;
+  loadList();
+});
 
 $("compare").addEventListener("change", async () => {
   await fillCompare();
