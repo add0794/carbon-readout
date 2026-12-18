@@ -35,7 +35,7 @@ Click the badge, press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar i
 
 From the panel it shows the page you are on, live; from an audit report it shows the whole audit. Either prints to PDF with the browser's Print (⌘P or Ctrl+P).
 
-**For a site you build or run, use a site audit.** In the panel, press **Start audit** on that site, browse its pages and journeys — logged-in areas and single-page apps included, which URL-based checkers cannot reach — then **Stop audit**. The audit is named after the site and the day; **Rename** in the report changes it, for example to "before redesign". The report shows each page's weight and CO₂e, its ten heaviest files, how much comes from other domains (analytics, tag managers, embeds, CDNs), images over 200 KB, JPEG/PNG files that could be AVIF or WebP, and font load, with the site's grade and a "what to fix first" list near the top; this site's settings fold away at the bottom. It prints and downloads as CSV or JSON. The panel shows the same breakdown live for whatever page you are on.
+**For a site you build or run, use a site audit.** In the panel, press **Start audit** on that site, browse its pages and journeys — logged-in areas and single-page apps included, which URL-based checkers cannot reach — then **Stop audit**. Starting an audit clears the browser's saved files and reloads the page, so the first page is measured as a true first visit; the pages after it are measured as a visitor clicking through, reusing files saved earlier in the audit. The audit is named after the site and the day; **Rename** in the report changes it, for example to "before redesign". The report shows each page's weight and CO₂e, its ten heaviest files, how much comes from other domains (analytics, tag managers, embeds, CDNs), images over 200 KB, JPEG/PNG files that could be AVIF or WebP, and font load, with the site's grade and a "what to fix first" list near the top; this site's settings fold away at the bottom. It prints and downloads as CSV or JSON. The panel shows the same breakdown live for whatever page you are on.
 
 The report also holds the site's own settings and what follows from them:
 
@@ -114,7 +114,7 @@ It is an estimate, not a measurement.
 
 ## Privacy
 
-_Last updated: 16 December 2026_
+_Last updated: 17 December 2026_
 
 Carbon Readout estimates the carbon footprint of the pages you load from the amount of data they transfer. This is what it reads, what it keeps, and where that goes.
 
@@ -143,7 +143,7 @@ It does not read page content, form fields, passwords, cookies or anything you t
 
 This history is stored in the browser's local extension storage, on your device only. It is deleted automatically after the period you choose in the side panel (90 days by default; 30 days, 1 year or never are the other options). Switching to Sites only merges existing pages into their sites and deletes the pages.
 
-**Site audits (only when you start one).** When you press **Start audit** in the side panel, the extension records the pages of that one site you visit until you press **Stop audit**: each page's address, its size, and its heaviest files with their addresses and sizes. Audits are stored locally, ignore the browsing-history setting because starting one is an explicit choice, and are kept until you delete them in the audit report.
+**Site audits (only when you start one).** When you press **Start audit** in the side panel, the extension records the pages of that one site you visit until you press **Stop audit**: each page's address, its size, and its heaviest files with their addresses and sizes. Starting an audit clears the browser's saved files (its cache, for every site, not cookies, logins or history) so the audit measures first visits. Audits are stored locally, ignore the browsing-history setting because starting one is an explicit choice, and are kept until you delete them in the audit report.
 
 **Site settings (only for sites you audit or present).** A page-weight budget, monthly page views, where visitors are, and the green-hosting result, entered in the audit report (monthly page views also in the meeting view). Stored locally until you press **Clear this site's settings** in an audit report of that site, or remove the extension. Deleting an audit does not clear them.
 
@@ -185,6 +185,7 @@ The Your browsing page and the audit report can download your figures as CSV or 
 | `webRequest` | To read the size of files the page itself cannot report |
 | `storage`, `unlimitedStorage` | To keep totals, settings and the optional history on your device |
 | `sidePanel` (Chrome) / sidebar (Firefox) | To show the panel |
+| `browsingData` | To clear the browser's saved files when an audit starts, so it measures first visits. Only the cache; never cookies, logins or history |
 
 ### Changes and contact
 

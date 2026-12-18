@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Carbon Readout",
-  "version": "8.27.0",
+  "version": "8.28.0",
   "description": "The carbon footprint of each web page as it loads, site audits, and a meeting view that explains the results in plain terms.",
   "minimum_chrome_version": "116",
   "permissions": [
     "webRequest",
     "storage",
     "unlimitedStorage",
-    "sidePanel"
+    "sidePanel",
+    "browsingData"
   ],
   "host_permissions": [
     "<all_urls>"

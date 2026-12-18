@@ -15,7 +15,7 @@ var DAY_MS = 86400000;
 var TYPE_LABEL = {
   image: "Images",
   script: "JavaScript",
-  css: "CSS",
+  css: "Stylesheets",
   font: "Fonts",
   media: "Video and audio",
   doc: "The pages themselves",

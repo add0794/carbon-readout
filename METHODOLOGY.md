@@ -271,6 +271,8 @@ It is meant for following a site over time, not as a figure to report on its own
 
 **Budgets.** A budget applies to a page's measured transfer on its last load, in decimal kilobytes. The badge turns amber at 80% of it and red over it.
 
+**Fresh start.** Starting an audit clears the browser's cache and reloads the open page, so the first page is a true first visit, whatever was browsed before. Without it, a BBC home page measured 3.41 MB on its own and 937 KB in an audit run straight after. Later pages in the audit are measured as a visitor clicking through: they reuse files saved earlier in the same audit, so they read lighter than a direct visit. **Measure caching** gives any single page's first-visit weight.
+
 **Before and after.** Two audits are matched page by page by address. The headline averages use only pages measured in both, so adding or dropping pages does not move them. Both audits are shown at the current report's grid and settings, so a change in settings is never mistaken for a change in the site.
 
 **Cross-check with CO2.js.** A cross-check (`tools/crosscheck.js`, in the project's git history at commit `a9bf282`) compared this extension's arithmetic with CO2.js 0.19.0, the Green Web Foundation's implementation of the same model. The comparison covered four page sizes, five grid intensities, and green hosting on and off, segment by segment.

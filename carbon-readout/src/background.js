@@ -649,6 +649,30 @@ async function writeAuditPage(key, analysis, now) {
   }
 }
 
+/* An audit measures first visits. Files the browser already saved would
+   make pages look lighter (a BBC home page measured 3.41 MB on its own and
+   937 KB in an audit straight after), so the saved files are cleared and the
+   open page reloaded before the audit begins. The reload must begin a new
+   view first: the page as it was, with saved files, is then recorded outside
+   the audit. */
+async function freshStart(tabId) {
+  try {
+    await chrome.browsingData.removeCache({});
+  } catch (e) {
+    console.warn("[carbon-readout] could not clear saved files:", e);
+  }
+  const st = tabs[String(tabId)];
+  const before = st?.viewStartedAt || 0;
+  try {
+    await chrome.tabs.reload(Number(tabId), { bypassCache: true });
+  } catch {
+    return;
+  }
+  for (let i = 0; i < 30 && (tabs[String(tabId)]?.viewStartedAt || 0) === before; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
 async function startAudit(host, name) {
   await auditReady;
   if (activeAudit) return activeAudit;
@@ -1334,6 +1358,7 @@ safe("message channel", () => {
         if (msg.type === "audit-start") {
           const host = tabs[String(msg.tabId)]?.host || "";
           if (!host) return { ok: false, error: "Not a trackable page." };
+          await freshStart(msg.tabId);
           return { ok: true, audit: await startAudit(host, msg.name) };
         }
         if (msg.type === "audit-stop") {
