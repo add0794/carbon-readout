@@ -130,8 +130,6 @@ async function render() {
 function paint(snap) {
   renderVersions(snap.workerVersion);
 
-  $("open-tabs").textContent = `${plural(snap.openTabs ?? 0, "tab")} open`;
-
   $("site").textContent = snap.host || "Not a trackable page";
   $("path").textContent = snap.path || "—";
 
@@ -147,8 +145,6 @@ function paint(snap) {
   const sessionG = co2(sessionBytes);
 
   const pageG = co2(pageBytes);
-  const siteG = co2((snap.siteCommittedBytes || 0) + (liveHosts[openHost] || 0));
-  const siteVisits = snap.siteVisits || 0;
   const openTabs = snap.openTabs ?? snap.liveTabs ?? 0;
 
   /* This page: grade, CO₂e, and something to picture. */
@@ -157,9 +153,10 @@ function paint(snap) {
   const chip = $("grade");
   chip.textContent = r ? r.grade : "–";
   chip.className = "chip-grade" + (r ? " g-" + r.grade.toLowerCase().replace("+", "plus") : "");
+  /* E is "lighter than 50%": heavier than half, said the way the grade reads. */
+  const rank = r && (r.lighterThan > 50 ? `Lighter than ${r.lighterThan}% of web pages` : "Heavier than half of web pages");
   chip.title = r
-    ? (r.lighterThan ? `Lighter than ${r.lighterThan}% of web pages` : "Heavier than half of web pages") +
-      " (Sustainable Web Design rating, by page weight)"
+    ? rank + " (Sustainable Web Design rating, by page weight)"
     : "No grade until the page has loaded";
   setBig("page-co2", pageG);
   /* The figure takes the grade's colour, as the badge does. */
@@ -167,7 +164,7 @@ function paint(snap) {
   $("page-co2").closest(".hero").classList.toggle("mid", band === "mid");
   $("page-co2").closest(".hero").classList.toggle("low", band === "low");
   $("page-rank").textContent = r
-    ? (r.lighterThan ? `Lighter than ${r.lighterThan}% of web pages` : "Heavier than half of web pages")
+    ? rank
     : snap.host ? "Measuring…" : "Not a web page";
   $("page-sub").textContent = pageBytes
     ? `${formatBytes(pageBytes)} · each visit ≈ driving ${M.formatDistance(M.equivalents(pageG).metresDriven)}`
@@ -175,22 +172,16 @@ function paint(snap) {
   $("page-sub").title = pageBytes ? `Energy: ${formatWh(pageBytes)} a visit (${M.formula(grid, embodied)})` : "";
   $("present").disabled = !snap.host;
 
-  $("session-line").textContent = `${formatCO2(sessionG)} · ${formatBytes(sessionBytes)}`;
-  $("session-line").title = `Since ${formatSince(snap.sessionSince)} · ${plural(openTabs, "open tab")}` +
+  $("session-line").textContent = `${formatCO2(sessionG)} · ${formatBytes(sessionBytes)} · ${plural(openTabs, "tab")} open`;
+  $("session-line").title = `Since ${formatSince(snap.sessionSince)}` +
     (snap.fromCache ? ` · ${plural(snap.fromCache, "cache hit")} ignored` : "");
-
-  /* Only when it says more than the page figure: after a second visit. */
-  $("site-line").textContent = snap.host && siteVisits > 1
-    ? `${snap.host} this window: ${formatCO2(siteG)} · ${plural(siteVisits, "visit")}`
-    : "";
-  $("site-line").hidden = !$("site-line").textContent;
 
   paintBreakdown(snap.breakdown, snap.budgetBytes);
   paintMeasure(snap);
   paintAudit(snap.audit, snap.host);
 
   /* by site: committed pages plus whatever is open right now. The visit count
-     on each row is the only place visits appear — ×1 included. */
+     on each row is the only place visits appear — 1 visit included. */
   const combined = Object.entries(sites).map(([host, v]) => ({
     host,
     bytes: v.bytes || 0,
@@ -236,13 +227,11 @@ function paint(snap) {
         h.append(badge);
       }
 
-      if (item.visits > 0) {
-        const v = document.createElement("span");
-        v.className = item.visits > 1 ? "visits" : "visits visits-one";
-        v.textContent = `×${item.visits}`;
-        v.title = `${plural(item.visits, "visit")} this window`;
-        h.append(v);
-      }
+      /* A site still open with no finished visit says "open", not nothing. */
+      const v = document.createElement("span");
+      v.className = item.visits > 1 ? "visits" : "visits visits-one";
+      v.textContent = item.visits > 0 ? plural(item.visits, "visit") : "open";
+      h.append(v);
 
       const g = document.createElement("span");
       g.className = "g";
@@ -267,13 +256,15 @@ function paint(snap) {
   const avgReady = Boolean(m.averageReady);
 
   /* One line; the arithmetic is in the tooltip and in the assessment. */
-  /* Retention, the assessment and Clear history show once history is on or
-     something is recorded: with neither, there is nothing to act on. */
-  $("history-tools").hidden = !m.pages && historyMode !== "pages" && historyMode !== "sites";
-  $("retention-row").hidden = historyMode !== "pages" && historyMode !== "sites";
+  /* Retention shows only while history is on. */
+  const historyOn = historyMode === "pages" || historyMode === "sites";
+  $("history-tools").hidden = !historyOn;
+  $("retention-row").hidden = !historyOn;
+  /* What Your browsing holds, under its link: a result, not a setting. */
+  $("m-summary").hidden = !m.pages && !historyOn;
   $("m-summary").textContent = !m.pages
-    ? "No pages recorded yet"
-    : `${plural(m.pages, "page")}` +
+    ? "Your browsing: no pages recorded yet"
+    : `Your browsing: ${plural(m.pages, "page")}` +
       (avgReady && m.averageBytes
         ? ` · ${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))} a visit`
         : ` · average at ${M.MIN_MEASURED_PAGES} measured`);

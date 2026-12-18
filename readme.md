@@ -22,8 +22,8 @@ Click the badge, press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar i
 
 - **This page:** a grade from A+ to F and what it means ("heavier than half of web pages"), its CO₂e in the grade's colour, its size, and each visit as a distance driven; the energy is in the hover text
 - **Present**, **Start audit** and **Measure caching**
-- Folded away: **What this page is made of** (this site against other domains, the three largest other domains, anything worth a look, its heaviest files with where each comes from), **This window** (its total, the top five sites, and **Reset**), and **Settings**, in three groups: **Badge** (where it sits, or Hidden), **Calculation** (where you are, by country or region, and whether to include making the equipment) and **Your browsing history**
-- **Audit reports**
+- Folded away: **What this page is made of** (this site against other domains, the three largest other domains, anything worth a look, its heaviest files with where each comes from), **This window** (its total and how many tabs are open, the top five sites with their visits, and **Reset**), and **Settings**, in three groups: **Badge** (where it sits, or Hidden), **Calculation** (where you are, by country or region, and whether to count making devices and networks too) and **Your browsing history**
+- **Audit reports** and **Your browsing** buttons, with how many pages Your browsing holds
 
 **For a client meeting, press Present.** It opens a full-screen page about one site, written for people who don't think in megabytes:
 
@@ -149,7 +149,7 @@ This history is stored in the browser's local extension storage, on your device 
 
 **First and returning visit.** **Measure caching** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your browsing history.
 
-**Settings.** Where you are (or your own grid figure), whether to include making the equipment, history choices, and where the badge sits or whether it is hidden, stored locally.
+**Settings.** Where you are (or your own grid figure), whether to count making devices and networks too, history choices, and where the badge sits or whether it is hidden, stored locally.
 
 ### Your controls
 
