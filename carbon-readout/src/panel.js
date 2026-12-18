@@ -266,7 +266,7 @@ function paint(snap) {
     ? "Your browsing: no pages recorded yet"
     : `Your browsing: ${plural(m.pages, "page")}` +
       (avgReady && m.averageBytes
-        ? ` · ${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))} a page view`
+        ? ` · ${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))} a page view, as downloaded`
         : ` · average at ${M.MIN_MEASURED_PAGES} measured`);
   $("m-summary").title = avgReady && m.averageBytes
     ? `${formatBytes(m.averageBytes)} per measured page view × ${M.formula(grid, embodied)}`

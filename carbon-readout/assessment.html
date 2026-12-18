@@ -197,7 +197,7 @@
     font-weight: 600;
     padding: 8px;
     border-bottom: 1px solid var(--line);
-    white-space: nowrap;
+    vertical-align: bottom; /* long headers wrap, so the table fits a narrow window */
   }
   tbody td {
     padding: 8px;
@@ -382,8 +382,8 @@
         <thead>
           <tr>
             <th>Site</th>
-            <th class="num" title="Everything transferred ÷ the page views that produced bytes. A page served from the cache transfers nothing and lowers it.">Size per page view</th>
-            <th class="num" id="th-co2" title="That size at your setting">CO₂e per page view</th>
+            <th class="num" title="Everything downloaded ÷ the page views that downloaded something. Files your browser reused from its cache are not downloaded, so this is lighter than a first visit.">Downloaded per page view</th>
+            <th class="num" id="th-co2" title="The downloaded size at your setting">CO₂e per page view</th>
             <th class="num" title="Share of your total in this period">Share</th>
             <th class="num" title="Every load, cache hits included">Page views</th>
           </tr>

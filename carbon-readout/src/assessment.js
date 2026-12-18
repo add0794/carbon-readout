@@ -267,7 +267,7 @@ function renderMethod() {
     (embodied
       ? " plus " + M.KWH_EMB + " kWh/GB embodied (manufacturing, always at the " +
         M.GLOBAL_GRID + " gCO₂e/kWh global average), as set in the panel"
-      : ", making the equipment (embodied energy) excluded (the panel's setting adds " + M.KWH_EMB + ")") +
+      : ", making devices and networks not counted (the panel's \"Count making devices and networks too\" adds " + M.KWH_EMB + ")") +
     "; grid intensity " + fmtInt(grid) + " gCO₂e/kWh" +
     (custom ? " (your setting)" : " (" + M.GRID_SOURCE + ")") +
     ". Estimated from data transferred, not measured at the socket. CPU and " +
@@ -444,8 +444,8 @@ function pageCell(url, host) {
 }
 
 function renderDefinitions() {
-  $("th-co2").title = "That size at " + fmtInt(grid) + " gCO₂e/kWh, " +
-    (embodied ? "including making the equipment" : "running energy only");
+  $("th-co2").title = "The downloaded size at " + fmtInt(grid) + " gCO₂e/kWh, " +
+    (embodied ? "including making devices and networks" : "making devices and networks not counted");
 }
 
 function render() {
@@ -461,7 +461,7 @@ function render() {
   /* The total for the period, then what it is the same as. */
   var totalG = agg.bytesTotal > 0 ? co2(agg.bytesTotal) : null;
   var eq = totalG === null ? null : M.equivalents(totalG);
-  setCard($("v-total"), totalG === null ? null : fmtMass(totalG));
+  setCard($("v-total"), totalG === null ? null : fmtMass(totalG), "CO₂e");
   $("f-total").textContent = agg.pages
     ? fmtBytes(agg.bytesTotal) + " · " + fmtInt(agg.sites) + (agg.sites === 1 ? " site" : " sites") +
       ", " + fmtInt(agg.pages) + (agg.pages === 1 ? " page" : " pages") +
@@ -470,16 +470,17 @@ function render() {
     : "Nothing recorded yet";
   setCard($("v-drive"), eq ? M.formatDistance(eq.metresDriven) : null);
   $("f-drive").textContent = eq ? "In a petrol car (US EPA)" : "\u00a0";
-  setCard($("v-phone"), eq ? (eq.phoneCharges < 10 ? eq.phoneCharges.toFixed(1) : fmtInt(eq.phoneCharges)) : null,
-    eq ? (eq.phoneCharges >= 0.95 && eq.phoneCharges < 1.05 ? "charge" : "charges") : "");
-  $("f-phone").textContent = eq ? "Smartphone charges (US EPA)" : "\u00a0";
+  /* "1 phone charge", "0.4 phone charges", "12 phone charges": the word once. */
+  var phones = eq ? (eq.phoneCharges < 10 ? String(Number(eq.phoneCharges.toFixed(1))) : fmtInt(eq.phoneCharges)) : null;
+  setCard($("v-phone"), phones, eq ? (phones === "1" ? "phone charge" : "phone charges") : "");
+  $("f-phone").textContent = eq ? "US EPA average" : "\u00a0";
 
   var avgEl = $("v-avg");
   if (avgReady) {
     avgEl.className = "v";
     avgEl.textContent = "";
     avgEl.appendChild(document.createTextNode(fmtBytes(agg.averageBytes)));
-    $("f-avg").textContent = fmtMass(perView) + " CO₂e a page view";
+    $("f-avg").textContent = fmtMass(perView) + " CO₂e a page view, as downloaded";
   } else {
     setCard(avgEl, null);
     $("f-avg").textContent = "Appears at " + M.MIN_MEASURED_PAGES + " measured pages (" +
@@ -494,7 +495,7 @@ function render() {
   $("stamp").textContent =
     (periodDays ? "Last " + periodDays + " days" : "All time") +
     " · " + fmtInt(grid) + " gCO₂e/kWh" +
-    (embodied ? " · including making the equipment" : " · running energy only") +
+    (embodied ? " · including making devices and networks" : " · making devices and networks not counted") +
     (workerVersion ? " · extension " + workerVersion : "");
 
   renderTypeBars();
