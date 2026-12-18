@@ -1,13 +1,14 @@
 # macOS
 .DS_Store
-manifest.json
 
-# Packaged extension artefacts — the .pem is a private signing key
+# Signing artefacts — the .pem is a private signing key
 *.crx
 *.pem
-*.zip
 
 # Editor / OS noise
 .vscode/
 .idea/
 Thumbs.db
+
+# The changelog is kept locally, not published
+CHANGELOG.md

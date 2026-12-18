@@ -1,0 +1,77 @@
+{
+  "manifest_version": 3,
+  "name": "Carbon Readout",
+  "version": "8.28.0",
+  "description": "The carbon footprint of each web page as it loads, site audits, and a meeting view that explains the results in plain terms.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "webRequest",
+    "storage",
+    "unlimitedStorage",
+    "sidePanel",
+    "browsingData"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "scripts": [
+      "src/model.js",
+      "src/background.js"
+    ]
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/model.js",
+        "src/content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    }
+  ],
+  "commands": {
+    "open-panel": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+E",
+        "mac": "Command+Shift+E"
+      },
+      "description": "Open the carbon side panel in this window"
+    },
+    "open-assessment": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+A",
+        "mac": "Command+Shift+A"
+      },
+      "description": "Open Your browsing: what the pages you visit weigh"
+    }
+  },
+  "action": {
+    "default_title": "Carbon Readout"
+  },
+  "sidebar_action": {
+    "default_panel": "panel.html",
+    "default_title": "Carbon Readout",
+    "open_at_install": false
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ],
+        "optional": [
+          "browsingActivity"
+        ]
+      }
+    }
+  }
+}
