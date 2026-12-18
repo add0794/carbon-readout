@@ -354,7 +354,7 @@ function rowCells(tr, f, share, extraTitle) {
   } else {
     tdAvg.textContent = fmtBytes(f.avg);
     tdAvg.title = fmtBytes(f.bytes) + " ÷ " + fmtInt(Math.max(1, f.visits)) +
-      (Math.max(1, f.visits) === 1 ? " visit" : " visits") + (extraTitle || "");
+      (Math.max(1, f.visits) === 1 ? " page view" : " page views") + (extraTitle || "");
     tdCo2.textContent = fmtMass(co2(f.avg));
     tdCo2.title = fmtMass(co2(f.bytes)) + " in this period";
   }
@@ -363,7 +363,7 @@ function rowCells(tr, f, share, extraTitle) {
   tdShare.textContent = share === null ? "" : share < 0.005 ? "<1%" : Math.round(share * 100) + "%";
   var tdVisits = document.createElement("td");
   tdVisits.className = "num"; tdVisits.style.color = "#8b969b";
-  tdVisits.textContent = f.visits ? "×" + f.visits : "—";
+  tdVisits.textContent = f.visits ? fmtInt(f.visits) : "—";
   [tdAvg, tdCo2, tdShare, tdVisits].forEach(function (td) { tr.appendChild(td); });
 }
 
@@ -465,7 +465,7 @@ function render() {
   $("f-total").textContent = agg.pages
     ? fmtBytes(agg.bytesTotal) + " · " + fmtInt(agg.sites) + (agg.sites === 1 ? " site" : " sites") +
       ", " + fmtInt(agg.pages) + (agg.pages === 1 ? " page" : " pages") +
-      ", " + fmtInt(agg.visits) + (agg.visits === 1 ? " visit" : " visits") +
+      ", " + fmtInt(agg.visits) + (agg.visits === 1 ? " page view" : " page views") +
       (agg.openPages ? " · " + fmtInt(agg.openPages) + " open" : "")
     : "Nothing recorded yet";
   setCard($("v-drive"), eq ? M.formatDistance(eq.metresDriven) : null);
@@ -479,7 +479,7 @@ function render() {
     avgEl.className = "v";
     avgEl.textContent = "";
     avgEl.appendChild(document.createTextNode(fmtBytes(agg.averageBytes)));
-    $("f-avg").textContent = fmtMass(perView) + " CO₂e a visit";
+    $("f-avg").textContent = fmtMass(perView) + " CO₂e a page view";
   } else {
     setCard(avgEl, null);
     $("f-avg").textContent = "Appears at " + M.MIN_MEASURED_PAGES + " measured pages (" +

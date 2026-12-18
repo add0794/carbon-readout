@@ -167,9 +167,9 @@ function paint(snap) {
     ? rank
     : snap.host ? "Measuring…" : "Not a web page";
   $("page-sub").textContent = pageBytes
-    ? `${formatBytes(pageBytes)} · each visit ≈ driving ${M.formatDistance(M.equivalents(pageG).metresDriven)}`
+    ? `${formatBytes(pageBytes)} · each page view ≈ driving ${M.formatDistance(M.equivalents(pageG).metresDriven)}`
     : "";
-  $("page-sub").title = pageBytes ? `Energy: ${formatWh(pageBytes)} a visit (${M.formula(grid, embodied)})` : "";
+  $("page-sub").title = pageBytes ? `Energy: ${formatWh(pageBytes)} a page view (${M.formula(grid, embodied)})` : "";
   $("present").disabled = !snap.host;
 
   $("session-line").textContent = `${formatCO2(sessionG)} · ${formatBytes(sessionBytes)} · ${plural(openTabs, "tab")} open`;
@@ -230,7 +230,7 @@ function paint(snap) {
       /* A site still open with no finished visit says "open", not nothing. */
       const v = document.createElement("span");
       v.className = item.visits > 1 ? "visits" : "visits visits-one";
-      v.textContent = item.visits > 0 ? plural(item.visits, "visit") : "open";
+      v.textContent = item.visits > 0 ? plural(item.visits, "page view") : "open";
       h.append(v);
 
       const g = document.createElement("span");
@@ -266,10 +266,10 @@ function paint(snap) {
     ? "Your browsing: no pages recorded yet"
     : `Your browsing: ${plural(m.pages, "page")}` +
       (avgReady && m.averageBytes
-        ? ` · ${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))} a visit`
+        ? ` · ${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))} a page view`
         : ` · average at ${M.MIN_MEASURED_PAGES} measured`);
   $("m-summary").title = avgReady && m.averageBytes
-    ? `${formatBytes(m.averageBytes)} per measured visit × ${M.formula(grid, embodied)}`
+    ? `${formatBytes(m.averageBytes)} per measured page view × ${M.formula(grid, embodied)}`
     : `The average appears once ${M.MIN_MEASURED_PAGES} pages are measured; ${measuredPages} so far.`;
 
 }
@@ -374,7 +374,7 @@ function paintAudit(audit, host) {
   $("audit-status").hidden = !running;
   if (running) {
     $("audit-status").textContent =
-      `Auditing ${audit.host} · ${plural(audit.pages, "page")}, ${plural(audit.visits, "visit")}` +
+      `Auditing ${audit.host} · ${plural(audit.pages, "page")}, ${plural(audit.visits, "page view")}` +
       (audit.truncated ? " · 1,000-page limit reached" : "");
     $("audit-status").title = `Since ${formatSince(audit.startedAt)}. Pages are added as you leave them; Stop adds the ones still open.`;
   }

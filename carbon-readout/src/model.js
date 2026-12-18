@@ -386,7 +386,7 @@
       if (share < 0.2 || !TYPE_WORDS[t]) return;
       var heaviest = (summary.heaviestFiles || []).filter(function (f) { return f.type === t; })[0];
       out.push({
-        title: TYPE_WORDS[t][0] + " " + TYPE_WORDS[t][1] + " " + Math.round(share * 100) + "% of every visit",
+        title: TYPE_WORDS[t][0] + " " + TYPE_WORDS[t][1] + " " + Math.round(share * 100) + "% of every page view",
         detail: heaviest
           ? "The largest is " + fileLabel(heaviest.url) + " at " + formatBytes(heaviest.bytes) +
             (heaviest.pages > 1 ? ", on " + heaviest.pages + " pages" : "") + "."
@@ -604,7 +604,14 @@
      ---------------------------------------------------------------------- */
 
   function compareAudits(beforePages, afterPages) {
-    var avg = function (p) { return p && p.bytesTotal > 0 ? p.bytesTotal / Math.max(1, p.visits) : 0; };
+    /* Each page at its first-visit weight, as the grade and summaries use:
+       its measured first visit, else its last load, else its average. */
+    var avg = function (p) {
+      if (!p) return 0;
+      if (p.cold > 0) return p.cold;
+      if (p.lastLoad && p.lastLoad.total > 0) return p.lastLoad.total;
+      return p.bytesTotal > 0 ? p.bytesTotal / Math.max(1, p.visits) : 0;
+    };
     var index = function (list) {
       var o = {};
       (list || []).forEach(function (p) { o[p.url] = p; });

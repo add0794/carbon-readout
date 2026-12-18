@@ -20,7 +20,7 @@ Left to right: this page's grade from A+ to F, the 133.3 milligrams of CO₂e it
 
 Click the badge, press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar icon, for the side panel. In Firefox, which opens its sidebar only from the extension's own controls, clicking the badge shows the shortcut instead. The side panel has:
 
-- **This page:** a grade from A+ to F and what it means ("heavier than half of web pages"), its CO₂e in the grade's colour, its size, and each visit as a distance driven; the energy is in the hover text
+- **This page:** a grade from A+ to F and what it means ("heavier than half of web pages"), its CO₂e in the grade's colour, its size, and each page view as a distance driven; the energy is in the hover text
 - **Present**, **Start audit** and **Measure caching**
 - Folded away: **What this page is made of** (this site against other domains, the three largest other domains, anything worth a look, its heaviest files with where each comes from), **This window** (its total and how many tabs are open, the top five sites with their visits, and **Reset**), and **Settings**, in three groups: **Badge** (where it sits, or Hidden), **Calculation** (where you are, by country or region, and whether to count making devices and networks too) and **Your browsing history**
 - **Audit reports** and **Your browsing** buttons, with how many pages Your browsing holds
@@ -28,9 +28,9 @@ Click the badge, press ⌘⇧E (Ctrl+Shift+E on Windows), or click the toolbar i
 **For a client meeting, press Present.** It opens a full-screen page about one site, written for people who don't think in megabytes:
 
 - **A grade** from A+ to F, from the Sustainable Web Design digital carbon ratings: "lighter than 70% of web pages".
-- **Each visit** in CO₂e, and as a distance driven.
-- **A year of visits:** enter monthly visits from the site's analytics for a yearly total, shown as kilometres driven, smartphones charged and trees absorbing CO₂ for a year (US EPA equivalencies).
-- **What makes it heavy:** up to three causes in plain words, such as "Video and audio are 37% of every visit".
+- **Each page view** in CO₂e, and as a distance driven, at the weight of a first visit.
+- **A year of page views:** enter monthly page views from the site's analytics for a yearly total that updates as you type, shown as kilometres driven, smartphones charged and trees absorbing CO₂ for a year (US EPA equivalencies).
+- **What makes it heavy:** up to three causes in plain words, such as "Video and audio are 37% of every page view".
 - **Since the last audit:** with two audits of the same site, the change in weight and what it saves over a year.
 
 From the panel it shows the page you are on, live; from an audit report it shows the whole audit. Either prints to PDF with the browser's Print (⌘P or Ctrl+P).
@@ -42,7 +42,7 @@ The report also holds the site's own settings and what follows from them:
 - **Budget.** Set a page-weight budget: pages over it are flagged in the report, and the badge turns amber within 20% of it and red over it on that site.
 - **First and returning visits.** **Measure caching** in the panel loads a page without and then with the cache, so you see what caching saves; an audit keeps the figures for each page.
 - **Before and after.** Run a second audit after a change and tick **Compare with** under the audit's name, which names the other audit of that site for you: page-by-page change in weight and CO₂e, averaged over the pages in both.
-- **A year of visits.** Enter monthly page views (under **This site's settings**) for a yearly CO₂e estimate, as kilometres driven, with the range caching makes once pages are measured.
+- **A year of page views.** Enter monthly page views (under **This site's settings**) for a yearly CO₂e estimate, as kilometres driven, with the range caching makes once pages are measured.
 - **Where visitors are.** Set an audience mix of countries and regions; the report uses its weighted grid intensity.
 - **Green hosting.** **Check green hosting** asks the Green Web Foundation about that one site; a verified green host drops data-centre running emissions, as the model specifies.
 
@@ -133,7 +133,7 @@ It does not read page content, form fields, passwords, cookies or anything you t
 
 ### What it keeps, and where
 
-**While you browse (always).** Per-tab and per-window totals — bytes, visits, and which sites they came from — so the badge and the side panel can show figures. These are held in the browser's session storage and are cleared when the browser closes.
+**While you browse (always).** Per-tab and per-window totals — bytes, page views, and which sites they came from — so the badge and the side panel can show figures. These are held in the browser's session storage and are cleared when the browser closes.
 
 **Browsing history (only if you turn it on).** When you leave a page, the extension records:
 
@@ -145,7 +145,7 @@ This history is stored in the browser's local extension storage, on your device 
 
 **Site audits (only when you start one).** When you press **Start audit** in the side panel, the extension records the pages of that one site you visit until you press **Stop audit**: each page's address, its size, and its heaviest files with their addresses and sizes. Audits are stored locally, ignore the browsing-history setting because starting one is an explicit choice, and are kept until you delete them in the audit report.
 
-**Site settings (only for sites you audit or present).** A page-weight budget, monthly page views, where visitors are, and the green-hosting result, entered in the audit report (monthly visits also in the meeting view). Stored locally until you press **Clear this site's settings** in an audit report of that site, or remove the extension. Deleting an audit does not clear them.
+**Site settings (only for sites you audit or present).** A page-weight budget, monthly page views, where visitors are, and the green-hosting result, entered in the audit report (monthly page views also in the meeting view). Stored locally until you press **Clear this site's settings** in an audit report of that site, or remove the extension. Deleting an audit does not clear them.
 
 **First and returning visit.** **Measure caching** in the side panel reloads the current page twice, once without the cache. The result is kept with the tab, and with the running audit if there is one; the two loads are not added to your browsing history.
 

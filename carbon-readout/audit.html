@@ -111,7 +111,7 @@
   <div class="bar">
     <label class="pickfield">Audit <span class="pickrow"><select id="pick"></select> <button type="button" id="rename">Rename</button></span></label>
     <label class="pickfield check" id="compare-field" hidden><input type="checkbox" id="compare" /> <span id="compare-name">Compare</span></label>
-    <button class="primary" id="present" title="Open the meeting view of this audit: grade, a year of visits in everyday terms, what makes it heavy, and the change since the last audit">Present</button>
+    <button class="primary" id="present" title="Open the meeting view of this audit: grade, a year of page views in everyday terms, what makes it heavy, and the change since the last audit">Present</button>
     <button id="print">Print or save as PDF</button>
     <button id="export-csv">Download CSV</button>
     <button id="export-json">Download JSON</button>
@@ -127,7 +127,7 @@
     <section>
       <div class="cards">
         <div class="card"><div class="k">Pages</div><div class="v" id="c-pages">—</div><div class="f" id="f-pages"></div></div>
-        <div class="card"><div class="k">Average per visit</div><div class="v"><span class="grade" id="c-grade" hidden></span><span id="c-avg">—</span></div><div class="f" id="f-rank"></div><div class="f" id="f-avg"></div></div>
+        <div class="card"><div class="k">Average per page view</div><div class="v"><span class="grade" id="c-grade" hidden></span><span id="c-avg">—</span></div><div class="f" id="f-rank"></div><div class="f" id="f-avg"></div></div>
         <div class="card"><div class="k">From other domains</div><div class="v" id="c-other">—</div><div class="f">third parties and CDNs</div></div>
         <div class="card"><div class="k">Images over 200 KB</div><div class="v" id="c-heavy">—</div><div class="f" id="f-heavy"></div></div>
       </div>
@@ -139,7 +139,7 @@
     </section>
 
     <section id="annual-section" hidden>
-      <h2>A year of visits</h2>
+      <h2>A year of page views</h2>
       <p class="big" id="annual"></p>
       <p class="note" id="annual-note"></p>
     </section>
@@ -147,13 +147,13 @@
     <section id="compare-section" hidden>
       <h2 id="compare-title">Compared with</h2>
       <div class="cards">
-        <div class="card"><div class="k" id="cmp-before-k">Average per visit, before</div><div class="v" id="cmp-before">—</div><div class="f" id="cmp-before-f"></div></div>
-        <div class="card"><div class="k" id="cmp-after-k">Average per visit, after</div><div class="v" id="cmp-after">—</div><div class="f" id="cmp-after-f"></div></div>
+        <div class="card"><div class="k" id="cmp-before-k">Average per page view, before</div><div class="v" id="cmp-before">—</div><div class="f" id="cmp-before-f"></div></div>
+        <div class="card"><div class="k" id="cmp-after-k">Average per page view, after</div><div class="v" id="cmp-after">—</div><div class="f" id="cmp-after-f"></div></div>
         <div class="card"><div class="k">Change</div><div class="v" id="cmp-change">—</div><div class="f" id="cmp-change-f"></div></div>
         <div class="card"><div class="k">Pages in both</div><div class="v" id="cmp-matched">—</div><div class="f" id="cmp-matched-f"></div></div>
       </div>
       <table style="margin-top:12px">
-        <thead><tr><th>Page</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th><th class="num">CO₂e change / visit</th></tr></thead>
+        <thead><tr><th>Page</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th><th class="num">CO₂e change / page view</th></tr></thead>
         <tbody id="cmp-rows"></tbody>
       </table>
       <p class="note">Averages compare only pages measured in both audits, so adding or dropping pages does not move them. Both audits are shown at this page's grid and settings.</p>
@@ -163,8 +163,8 @@
       <h2>Pages</h2>
       <table>
         <thead><tr>
-          <th>Page</th><th class="num">Last load</th><th class="num">Avg / visit</th>
-          <th class="num">CO₂e / visit</th><th class="num">First · returning</th><th class="num">Other domains</th><th class="num">Visits</th>
+          <th>Page</th><th class="num">Last load</th><th class="num">Avg / page view</th>
+          <th class="num">CO₂e / page view</th><th class="num">First · returning</th><th class="num">Other domains</th><th class="num">Page views</th>
         </tr></thead>
         <tbody id="pages"></tbody>
       </table>

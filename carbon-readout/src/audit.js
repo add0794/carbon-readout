@@ -112,14 +112,15 @@ function render() {
     (meta.stoppedAt
       ? new Intl.DateTimeFormat([], { dateStyle: "medium", timeStyle: "short" }).formatRange(meta.startedAt, meta.stoppedAt)
       : `${fmtDate(meta.startedAt)} → still running`) +
-    ` · ${plural(s.visits, "visit")}` +
+    ` · ${plural(s.visits, "page view")}` +
     (meta.truncated ? " · stopped adding pages at 1,000" : "");
 
   $("c-pages").textContent = s.pages.toLocaleString("en-US");
-  $("f-pages").textContent = plural(s.visits, "visit");
-  $("c-avg").textContent = s.averageBytes ? M.formatBytes(s.averageBytes) : "—";
-  $("f-avg").textContent = s.averageBytes
-    ? `${M.formatCO2(co2(s.averageBytes))} CO₂e`
+  $("f-pages").textContent = plural(s.visits, "page view");
+  /* Per visit means a first visit, the weight the grade uses. */
+  $("c-avg").textContent = s.fullLoadAverage ? M.formatBytes(s.fullLoadAverage) : "—";
+  $("f-avg").textContent = s.fullLoadAverage
+    ? `${M.formatCO2(co2(s.fullLoadAverage))} CO₂e`
     : "nothing measured";
   /* Graded on a first visit, as the meeting view does, so both show the same letter. */
   const r = M.gradeOf(s.fullLoadAverage, green());
@@ -145,7 +146,7 @@ function render() {
   $("method").textContent =
     `${M.METHOD}. CO₂e = ${M.formula(reportGrid(), embodied, green())}. Grid: ` +
     gridLabel() +
-    ". Averages divide all bytes by the visits that produced bytes; file " +
+    ". Averages divide all bytes by the page views that produced bytes; file " +
     "lists come from each page's last measured load. First · returning: loads measured " +
     "from the side panel, without and then with the cache. Extension " +
     chrome.runtime.getManifest().version + ".";
@@ -363,7 +364,7 @@ function renderCompare() {
   $("cmp-change").classList.toggle("worse", c.matched > 0 && diff > 0);
   $("cmp-change").textContent = c.matched && c.beforeAverage
     ? `${diff <= 0 ? "−" : "+"}${Math.abs(Math.round((diff / c.beforeAverage) * 100))}%` : "—";
-  $("cmp-change-f").textContent = c.matched ? `${signed(diff)} per visit` : "no pages in both";
+  $("cmp-change-f").textContent = c.matched ? `${signed(diff)} per page view` : "no pages in both";
   $("cmp-matched").textContent = String(c.matched);
   const added = c.rows.filter((r) => r.status === "new").length;
   const gone = c.rows.filter((r) => r.status === "gone").length;
@@ -455,7 +456,7 @@ function mixRow(a, i) {
 }
 
 function renderAnnual(s) {
-  const a = M.annualEstimate(s.averageBytes, site.monthlyViews, reportGrid(), embodied, green(),
+  const a = M.annualEstimate(s.fullLoadAverage, site.monthlyViews, reportGrid(), embodied, green(),
     s.coldAverage, s.warmAverage);
   $("annual-section").hidden = !a;
   if (!a) return;
@@ -464,7 +465,7 @@ function renderAnnual(s) {
   big.textContent = `${kg(a.grams)} kg CO₂e `;
   big.append(el("span", `a year, for ${a.views.toLocaleString("en-US")} page views · about ${M.formatDistance(M.equivalents(a.grams).metresDriven)} of driving`, "unit"));
   $("annual-note").textContent =
-    `The audit's average of ${M.formatBytes(s.averageBytes)} per visit × ${a.views.toLocaleString("en-US")} views.` +
+    `A first visit of ${M.formatBytes(s.fullLoadAverage)}, the average across the audit's pages, × ${a.views.toLocaleString("en-US")} views.` +
     (a.low != null
       ? ` Between ${kg(a.low)} kg if every view were a returning visit and ${kg(a.high)} kg if every view were a first visit, from the first/returning measurements in this audit.`
       : " Measure a few pages' first and returning visits from the side panel to see the range caching makes.") +
@@ -475,7 +476,8 @@ $("budget").addEventListener("change", (e) => {
   const kb = Number(e.target.value);
   saveSite({ budgetBytes: kb > 0 ? Math.round(kb * 1000) : 0 });
 });
-$("views").addEventListener("change", (e) => {
+/* Live, as in the meeting view: the year follows every keystroke. */
+$("views").addEventListener("input", (e) => {
   saveSite({ monthlyViews: Math.max(0, Math.round(Number(e.target.value) || 0)) });
 });
 $("audience-add").addEventListener("click", () => {
@@ -580,7 +582,7 @@ $("export-json").addEventListener("click", () => {
     gridSource: gridLabel(),
     embodied,
     site,
-    annual: M.annualEstimate(M.summariseAudit(current.pages).averageBytes, site.monthlyViews,
+    annual: M.annualEstimate(M.summariseAudit(current.pages).fullLoadAverage, site.monthlyViews,
       reportGrid(), embodied, green()),
     audit: current.meta,
     summary: M.summariseAudit(current.pages),

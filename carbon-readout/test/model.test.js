@@ -213,9 +213,9 @@ test("causes in plain words, largest first", () => {
   const s = M.summariseAudit(auditPages);
   const c = M.causes(s, auditPages);
   assert.equal(c[0].title, "Returning visitors download 80% of the page again");
-  assert.equal(c[1].title, "Images are 67% of every visit");
+  assert.equal(c[1].title, "Images are 67% of every page view");
   assert.equal(c[1].detail, "The largest is big.jpg at 700 KB, on 2 pages.");
-  assert.equal(c[2].title, "JavaScript is 33% of every visit");
+  assert.equal(c[2].title, "JavaScript is 33% of every page view");
   assert.equal(M.causes(s, auditPages, 1).length, 1);
   assert.deepEqual(M.causes(s, []), []);
 });
@@ -229,6 +229,13 @@ test("comparing two audits page by page", () => {
   assert.equal(c.afterAverage, 1100);
   assert.equal(c.rows[0].url, "/a");
   assert.deepEqual(c.rows.map((r) => r.status).sort(), ["both", "both", "gone", "new"]);
+  /* First-visit weight wins over the visit average. */
+  const f = M.compareAudits(
+    [{ url: "/a", bytesTotal: 900, visits: 3, cold: 500 }],
+    [{ url: "/a", bytesTotal: 600, visits: 3, lastLoad: { total: 400 } }]
+  );
+  assert.equal(f.beforeAverage, 500);
+  assert.equal(f.afterAverage, 400);
 });
 
 test("audience mix, budgets and a year of visits", () => {

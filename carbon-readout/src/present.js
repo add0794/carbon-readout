@@ -55,7 +55,7 @@ async function loadSite(host) {
 
 /* --- the picture ---------------------------------------------------------- */
 
-/* view: { host, when, live, fullBytes, visitBytes, summary, pages, change } */
+/* view: { host, when, live, fullBytes, summary, pages, change } */
 function paint(view) {
   $("site").textContent = view.host;
   $("when").textContent = "";
@@ -79,21 +79,25 @@ function paint(view) {
   const g = $("grade");
   g.textContent = r.grade;
   g.style.background = GRADE_COLOURS[r.grade];
+  /* Dark letters on A to E, as in the panel and the audit report: white fails 3:1 there. */
+  g.style.color = r.grade === "A+" || r.grade === "F" ? "#fff" : "#14201a";
   g.setAttribute("aria-label", `Grade ${r.grade}`);
-  $("verdict").textContent = r.lighterThan
+  /* Same wording as the panel and the audit report: E is heavier than half. */
+  $("verdict").textContent = r.lighterThan > 50
     ? `Lighter than ${r.lighterThan}% of web pages`
-    : "Heavier than half of all web pages";
+    : "Heavier than half of web pages";
 
-  const perVisit = co2(view.visitBytes);
+  /* Each visit is a first visit: the weight the grade uses, the same
+     whichever pages were opened most during the audit. */
+  const perVisit = co2(view.fullBytes);
   const eq = M.equivalents(perVisit);
   $("per-visit").textContent = "";
   $("per-visit").append(
-    "Each visit: ",
+    "Each page view: ",
     el("b", `${M.formatCO2(perVisit)} CO₂e`),
     ` — about the same as driving ${M.formatDistance(eq.metresDriven)}.`,
     el("br"),
-    `${M.formatBytes(view.fullBytes)} for a first visit` +
-      (view.visitBytes < view.fullBytes * 0.95 ? `, ${M.formatBytes(view.visitBytes)} on average with caching.` : ".")
+    `${M.formatBytes(view.fullBytes)} for a first visit.`
   );
 
   paintYear(view);
@@ -104,18 +108,18 @@ function paint(view) {
 
 function paintYear(view) {
   if (document.activeElement !== $("views")) $("views").value = site.monthlyViews || "";
-  const a = M.annualEstimate(view.visitBytes, site.monthlyViews, gridFor(), settings.embodied, green());
+  const a = M.annualEstimate(view.fullBytes, site.monthlyViews, gridFor(), settings.embodied, green());
   const box = $("equivs");
   box.textContent = "";
   if (!a) {
-    $("year-total").textContent = "How many visits a month?";
+    $("year-total").textContent = "How many page views a month?";
     $("views-hint").textContent = "From the site's analytics.";
     return;
   }
   $("views-hint").textContent = "";
   const kg = a.grams / 1000;
   $("year-total").textContent = `${sayable(kg)} kg CO₂e `;
-  $("year-total").append(el("small", `a year, for ${fmt(a.views)} visits`));
+  $("year-total").append(el("small", `a year, for ${fmt(a.views)} page views`));
 
   const e = M.equivalents(a.grams);
   for (const [n, w] of [
@@ -138,17 +142,17 @@ function paintChange(change) {
   d.className = "delta " + (pct <= 0 ? "down" : "up");
   $("change-title").textContent = `Since ${change.since}`;
   $("change-text").textContent =
-    `${pct <= 0 ? "Lighter" : "Heavier"}: ${M.formatBytes(change.before)} → ${M.formatBytes(change.after)} a visit, ` +
+    `${pct <= 0 ? "Lighter" : "Heavier"}: ${M.formatBytes(change.before)} → ${M.formatBytes(change.after)} a page view, ` +
     `across ${change.matched} page${change.matched === 1 ? "" : "s"} measured both times.`;
 
   const views = (Number(site.monthlyViews) || 0) * 12;
   if (views) {
     const grams = Math.abs(co2(change.before) - co2(change.after)) * views;
     $("change-detail").textContent =
-      `At ${fmt(views)} visits a year, that is ${sayable(grams / 1000)} kg CO₂e ${pct <= 0 ? "saved" : "added"} — ` +
+      `At ${fmt(views)} page views a year, that is ${sayable(grams / 1000)} kg CO₂e ${pct <= 0 ? "saved" : "added"} — ` +
       `about ${M.formatDistance(M.equivalents(grams).metresDriven)} of driving.`;
   } else {
-    $("change-detail").textContent = "Add monthly visits above to see it over a year.";
+    $("change-detail").textContent = "Add monthly page views above to see it over a year.";
   }
 }
 
@@ -211,7 +215,6 @@ async function fromAudit(id) {
     when: new Date(meta.startedAt).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }),
     live: false,
     fullBytes: summary.fullLoadAverage,
-    visitBytes: summary.averageBytes || summary.fullLoadAverage,
     summary,
     pages,
     change
@@ -227,7 +230,6 @@ async function fromTab(tabId) {
     host: snap.host,
     live: true,
     fullBytes: snap.pageBytes || 0,
-    visitBytes: snap.pageBytes || 0,
     summary: {
       heaviestFiles: (b?.top || []).map((f) => ({ ...f, pages: 1 })),
       otherDomainShare: b?.total ? b.otherDomainBytes / b.total : 0,
@@ -258,7 +260,8 @@ async function refresh() {
   paint(current);
 }
 
-$("views").addEventListener("change", async (e) => {
+/* Live: the year and the savings follow every keystroke. */
+$("views").addEventListener("input", async (e) => {
   const v = Math.max(0, Math.round(Number(e.target.value) || 0));
   site = { ...site, monthlyViews: v };
   await chrome.storage.local.set({ [siteKey]: site });
