@@ -655,6 +655,8 @@ async function writeAuditPage(key, analysis, now) {
    open page reloaded before the audit begins. The reload must begin a new
    view first: the page as it was, with saved files, is then recorded outside
    the audit. */
+let auditStarting = null;
+
 async function freshStart(tabId) {
   try {
     await chrome.browsingData.removeCache({});
@@ -1358,8 +1360,15 @@ safe("message channel", () => {
         if (msg.type === "audit-start") {
           const host = tabs[String(msg.tabId)]?.host || "";
           if (!host) return { ok: false, error: "Not a trackable page." };
-          await freshStart(msg.tabId);
-          return { ok: true, audit: await startAudit(host, msg.name) };
+          /* A second press while starting, or while recording, changes nothing. */
+          if (activeAudit) return { ok: true, audit: activeAudit };
+          if (!auditStarting) {
+            auditStarting = (async () => {
+              await freshStart(msg.tabId);
+              return startAudit(host, msg.name);
+            })().finally(() => { auditStarting = null; });
+          }
+          return { ok: true, audit: await auditStarting };
         }
         if (msg.type === "audit-stop") {
           return { ok: true, audit: await withLedger(stopAudit) };

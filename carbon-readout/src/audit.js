@@ -361,13 +361,20 @@ function renderCompare() {
   $("cmp-after").textContent = c.matched ? M.formatBytes(c.afterAverage) : "—";
   $("cmp-after-f").textContent = c.matched ? `${M.formatCO2(co2(c.afterAverage))} CO₂e` : "";
   const diff = c.afterAverage - c.beforeAverage;
-  $("cmp-change").classList.toggle("worse", c.matched > 0 && diff > 0);
+  const kind = M.changeKind(c.beforeAverage, c.afterAverage);
+  $("cmp-change").classList.toggle("worse", c.matched > 0 && kind === "heavier");
+  $("cmp-change").classList.toggle("same", c.matched > 0 && kind === "same");
   $("cmp-change").textContent = c.matched && c.beforeAverage
     ? `${diff <= 0 ? "−" : "+"}${Math.abs(Math.round((diff / c.beforeAverage) * 100))}%` : "—";
-  $("cmp-change-f").textContent = c.matched ? `${signed(diff)} per page view` : "no pages in both";
+  $("cmp-change-f").textContent = !c.matched ? "no pages in both"
+    : kind === "same" ? `about the same: ${signed(diff)} per page view, within normal variation`
+    : `${signed(diff)} per page view`;
   $("cmp-matched").textContent = String(c.matched);
   const added = c.rows.filter((r) => r.status === "new").length;
   const gone = c.rows.filter((r) => r.status === "gone").length;
+  const few = M.fewMatchedNote(c.matched);
+  $("cmp-few").hidden = !few;
+  $("cmp-few").textContent = few;
   $("cmp-matched-f").textContent = !added && !gone
     ? "same pages in both"
     : `${added ? plural(added, "new page") : "none new"} · ${gone ? plural(gone, "page") + " dropped" : "none dropped"}`;

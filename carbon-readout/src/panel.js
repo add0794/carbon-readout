@@ -172,7 +172,7 @@ function paint(snap) {
   $("page-sub").title = pageBytes ? `Energy: ${formatWh(pageBytes)} a page view (${M.formula(grid, embodied)})` : "";
   $("present").disabled = !snap.host;
 
-  $("session-line").textContent = `${formatCO2(sessionG)} · ${formatBytes(sessionBytes)} · ${plural(openTabs, "tab")} open`;
+  $("session-line").textContent = `${formatCO2(sessionG)} CO₂e · ${formatBytes(sessionBytes)} · ${plural(openTabs, "tab")} open`;
   $("session-line").title = `Since ${formatSince(snap.sessionSince)}` +
     (snap.fromCache ? ` · ${plural(snap.fromCache, "cache hit")} ignored` : "");
 
@@ -266,7 +266,7 @@ function paint(snap) {
     ? "Your browsing: no pages recorded yet"
     : `Your browsing: ${plural(m.pages, "page")}` +
       (avgReady && m.averageBytes
-        ? ` · ${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))} a page view, as downloaded`
+        ? ` · ${formatBytes(m.averageBytes)} · ${formatCO2(co2(m.averageBytes))} CO₂e a page view, as downloaded`
         : ` · average at ${M.MIN_MEASURED_PAGES} measured`);
   $("m-summary").title = avgReady && m.averageBytes
     ? `${formatBytes(m.averageBytes)} per measured page view × ${M.formula(grid, embodied)}`
@@ -371,6 +371,9 @@ function paintAudit(audit, host) {
   $("audit-start").hidden = running;
   $("audit-stop").hidden = !running;
   $("audit-start").disabled = !host;
+  /* Start audit reloads the page for a true first visit: say so beforehand,
+     since anything typed on it is lost. */
+  $("audit-hint").hidden = running || !host;
   $("audit-status").hidden = !running;
   if (running) {
     $("audit-status").textContent =
@@ -381,11 +384,19 @@ function paintAudit(audit, host) {
 }
 
 $("audit-start").addEventListener("click", async () => {
-  /* Named by site and date; Rename in the audit report changes it. */
-  const tabId = await activeTabId();
-  const res = await chrome.runtime.sendMessage({ type: "audit-start", tabId });
-  if (!res?.ok) window.alert(res?.error || "Could not start the audit.");
-  render();
+  /* Named by site and date; Rename in the audit report changes it. Starting
+     clears saved files and reloads the page, which takes a moment: one press. */
+  const btn = $("audit-start");
+  btn.disabled = true;
+  btn.textContent = "Starting…";
+  try {
+    const tabId = await activeTabId();
+    const res = await chrome.runtime.sendMessage({ type: "audit-start", tabId });
+    if (!res?.ok) window.alert(res?.error || "Could not start the audit.");
+  } finally {
+    btn.textContent = "Start audit";
+    render();
+  }
 });
 
 $("audit-stop").addEventListener("click", async () => {

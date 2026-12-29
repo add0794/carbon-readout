@@ -137,23 +137,30 @@ function paintChange(change) {
   $("change-section").hidden = !change;
   if (!change) return;
   const pct = Math.round((change.after / change.before - 1) * 100);
+  const kind = M.changeKind(change.before, change.after);
   const d = $("delta");
   d.textContent = `${pct <= 0 ? "−" : "+"}${Math.abs(pct)}%`;
-  d.className = "delta " + (pct <= 0 ? "down" : "up");
+  d.className = "delta " + ({ lighter: "down", heavier: "up", same: "same" })[kind];
   $("change-title").textContent = `Since ${change.since}`;
   $("change-text").textContent =
-    `${pct <= 0 ? "Lighter" : "Heavier"}: ${M.formatBytes(change.before)} → ${M.formatBytes(change.after)} a page view, ` +
+    `${({ lighter: "Lighter", heavier: "Heavier", same: "About the same" })[kind]}: ` +
+    `${M.formatBytes(change.before)} → ${M.formatBytes(change.after)} a page view, ` +
     `across ${change.matched} page${change.matched === 1 ? "" : "s"} measured both times.`;
 
   const views = (Number(site.monthlyViews) || 0) * 12;
-  if (views) {
+  let detail;
+  if (kind === "same") {
+    detail = "Pages vary by a few percent from one load to the next.";
+  } else if (views) {
     const grams = Math.abs(co2(change.before) - co2(change.after)) * views;
-    $("change-detail").textContent =
+    detail =
       `At ${fmt(views)} page views a year, that is ${sayable(grams / 1000)} kg CO₂e ${pct <= 0 ? "saved" : "added"} — ` +
       `about ${M.formatDistance(M.equivalents(grams).metresDriven)} of driving.`;
   } else {
-    $("change-detail").textContent = "Add monthly page views above to see it over a year.";
+    detail = "Add monthly page views above to see it over a year.";
   }
+  const few = M.fewMatchedNote(change.matched);
+  $("change-detail").textContent = few ? `${detail} ${few}` : detail;
 }
 
 function paintCauses(view) {

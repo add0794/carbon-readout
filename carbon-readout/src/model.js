@@ -603,6 +603,23 @@
      Pages are matched by address. avg is bytes per measured visit.
      ---------------------------------------------------------------------- */
 
+  /* The same page varies by a few per cent from one load to the next (the BBC
+     home page measured 3.59, 3.60 and 3.72 MB in one week), so a smaller change
+     between two audits is reported as no change. */
+  var SAME_WITHIN = 0.05;
+  /* With fewer pages in both audits, one noisy page can swing the average. */
+  var FEW_MATCHED = 3;
+  function fewMatchedNote(matched) {
+    return matched > 0 && matched < FEW_MATCHED
+      ? "Based on " + matched + " page" + (matched === 1 ? "" : "s") + "; audit more pages, or repeat, to confirm."
+      : "";
+  }
+  function changeKind(before, after) {
+    if (!(before > 0)) return "same";
+    var r = after / before - 1;
+    return Math.abs(r) < SAME_WITHIN ? "same" : r < 0 ? "lighter" : "heavier";
+  }
+
   function compareAudits(beforePages, afterPages) {
     /* Each page at its first-visit weight, as the grade and summaries use:
        its measured first visit, else its last load, else its average. */
@@ -734,6 +751,9 @@
     causes: causes,
     fileLabel: fileLabel,
     compareAudits: compareAudits,
+    SAME_WITHIN: SAME_WITHIN,
+    changeKind: changeKind,
+    fewMatchedNote: fewMatchedNote,
     weightedGrid: weightedGrid,
     budgetStatus: budgetStatus,
     annualEstimate: annualEstimate,

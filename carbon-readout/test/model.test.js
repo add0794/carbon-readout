@@ -259,3 +259,18 @@ test("file labels: readable names, otherwise the host", () => {
   assert.equal(M.fileLabel("https://cdn.e.com/" + "a".repeat(41) + ".js"), "a file from cdn.e.com");
   assert.equal(M.fileLabel("https://e.com/"), "e.com");
 });
+
+test("a change under 5% between audits reads as about the same", () => {
+  assert.equal(M.changeKind(3730000, 3680000), "same");   // −1%: noise
+  assert.equal(M.changeKind(1000000, 1049000), "same");
+  assert.equal(M.changeKind(1000000, 940000), "lighter");
+  assert.equal(M.changeKind(1000000, 1060000), "heavier");
+  assert.equal(M.changeKind(0, 500000), "same");          // nothing to compare with
+});
+
+test("a comparison of fewer than 3 pages carries a caution", () => {
+  assert.equal(M.fewMatchedNote(1), "Based on 1 page; audit more pages, or repeat, to confirm.");
+  assert.equal(M.fewMatchedNote(2), "Based on 2 pages; audit more pages, or repeat, to confirm.");
+  assert.equal(M.fewMatchedNote(3), "");
+  assert.equal(M.fewMatchedNote(0), "");
+});

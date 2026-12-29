@@ -20,6 +20,7 @@ fs.mkdirSync(OUT);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const pageErrors = [];
+const firstVisit = {}; // bytes of each site's first visit, from step 1
 function check(name, ok, detail = "") {
   results.push(ok);
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`);
@@ -79,6 +80,7 @@ try {
 
     const tabId = await tabOf(url);
     const snap = tabId ? await send({ type: "snapshot", tabId }) : null;
+    firstVisit[name] = snap?.pageBytes || 0;
     check(`${name}: bytes counted`, snap?.pageBytes > 10000, snap ? `${Math.round(snap.pageBytes / 1000)} KB` : "no tab");
     check(`${name}: worker is ${version}`, snap?.workerVersion === version, snap?.workerVersion);
 
@@ -143,8 +145,10 @@ try {
   check("audit: started without a naming box", Boolean(before.id));
   check("audit: rename while recording kept", before.got.meta.name === "BBC before", before.got.meta.name);
   check("audit: pages recorded", before.got.pages.length >= 2, `${before.got.pages.length} pages`);
-  check("audit: fresh start measures a first visit", home?.lastLoad?.total > 3 * before.live,
-    `saved-files visit ${Math.round(before.live / 1000)} KB, audit ${Math.round((home?.lastLoad?.total || 0) / 1000)} KB`);
+  // How much BBC lets the browser save varies, so compare with the real first
+  // visit from step 1 rather than with the visit that had saved files.
+  check("audit: fresh start measures a first visit", home?.lastLoad?.total >= 0.8 * firstVisit["bbc.com"],
+    `first visit ${Math.round(firstVisit["bbc.com"] / 1000)} KB, with saved files ${Math.round(before.live / 1000)} KB, audit ${Math.round((home?.lastLoad?.total || 0) / 1000)} KB`);
   const after = await audit("https://www.bbc.com/", ["/sport"], "BBC after");
   const wiki = await audit("https://en.wikipedia.org/wiki/Carbon_footprint", ["/wiki/Web_page"], null);
   check("audit: default name is site and date", /wikipedia\.org — /.test(wiki.got.meta.name), wiki.got.meta.name);
