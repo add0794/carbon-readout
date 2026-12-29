@@ -61,7 +61,17 @@ There is no build step. Edit the files, change `version` in `manifest.json`, and
 node --test carbon-readout/test/
 ```
 
-Older tools (the build script, real-browser tests and calibration) are in git history at commit `a9bf282`. What changed in each version is in the [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr), and each version is tagged, for example `v8.28.0`.
+Those check the maths. Before a release, also run the real-site check: it loads the extension in a test copy of Chromium, visits five public sites, runs audits and checks every screen. It needs a one-time setup that downloads about 400 MB into `e2e/`, kept out of git:
+
+```bash
+cd e2e
+npm run setup   # once
+npm test        # about 3 minutes; screenshots in e2e/out/
+```
+
+It depends on real sites, so a failure can be a site's change rather than the extension's: look at the screenshots.
+
+Older tools (the build script, real-browser tests and calibration) are in git history at commit `a9bf282`. What changed in each version is in the [pull requests](https://github.com/add0794/carbon-readout/pulls?q=is%3Apr), and each version is [tagged](https://github.com/add0794/carbon-readout/tags).
 
 ## Licence
 
