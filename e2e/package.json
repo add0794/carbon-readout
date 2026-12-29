@@ -1,0 +1,13 @@
+{
+  "name": "carbon-readout-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Loads the extension in Chromium and checks every screen on real sites.",
+  "scripts": {
+    "setup": "npm install && PLAYWRIGHT_BROWSERS_PATH=./browsers npx playwright install --no-shell chromium",
+    "test": "PLAYWRIGHT_BROWSERS_PATH=./browsers node run.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
