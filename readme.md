@@ -27,8 +27,10 @@ Each browser lists two warnings about the other browser's settings (Chrome under
 
 It is an estimate, not a measurement. Use it to compare pages, not to total what your browsing caused.
 
-- **Data only.** It counts downloaded data, not processor work. Making devices and networks is left out unless you switch it on in Settings.
-- **About 40% below Website Carbon by default** (0.089 g per MB against 0.148 g), mostly because of that switch, and partly because it uses Ember's 2025 world grid figure (458 gCO₂e/kWh) instead of 2022's 494.
+- **Data only.** It counts downloaded data, not processor work.
+- **About 40% below Website Carbon by default** (0.089 g of CO₂e per MB, against 0.148 g), for two reasons:
+  - **Making equipment.** Website Carbon adds a share of the energy used to build servers, networks and your device. Carbon Readout counts only the energy used to load the page, unless you turn on **Count making devices and networks too** in Settings. With it on, Carbon Readout reads 0.137 g.
+  - **A newer grid figure.** Carbon Readout uses the 2025 world average for electricity (458 g of CO₂e per kWh, from Ember). Website Carbon uses the 2022 figure (494 g). This accounts for the remaining 7%.
 - **Byte counts match Chrome's own:** a median 100.3% of Chrome DevTools across 20 sites.
 - **Streaming and polling are under-counted,** because traffic without a stated size can't be measured.
 
