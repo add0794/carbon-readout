@@ -1,6 +1,6 @@
 # Estimating the carbon footprint of a web page
 
-**Carbon Readout — methodology paper, version 8.17.0**
+**Carbon Readout — methodology paper**
 
 This paper explains exactly how the number in Carbon Readout is produced: what is measured, what is assumed, what is left out, and where the constants come from. It exists so that anyone can check the arithmetic rather than take the figure on trust.
 
@@ -19,7 +19,7 @@ bytes  →  gigabytes  →  kilowatt-hours  →  grams of CO₂e
 | Energy intensity | **0.194 kWh/GB** | Electricity to move and render one gigabyte, operational only |
 | Grid intensity | **458 gCO₂e/kWh** | Carbon emitted per kilowatt-hour, world average for 2025 (Ember) |
 
-At those values a page costs roughly **0.089 grams of CO₂e per megabyte**. Adding the embodied (manufacturing) share, always at the world-average grid, brings it to 0.137 g/MB. Website Carbon publishes 0.148 g/MB because it still uses 494 gCO₂e/kWh, Ember's 2022 figure (section 4).
+At those values a page costs roughly **0.089 grams of CO₂e per megabyte**, about 40% below the 0.148 g/MB Website Carbon publishes, for two reasons: Website Carbon always includes the energy used to make equipment (section 5), and it uses 494 gCO₂e/kWh, Ember's 2022 figure, where this uses 2025's 458 (section 4). With making equipment switched on here, the figure is 0.137 g/MB; the remaining 7% is the grid year.
 
 The model is the [Sustainable Web Design Model version 4](https://sustainablewebdesign.org/estimating-digital-emissions/), used by the Website Carbon Calculator and maintained by Wholegrain Digital, Mightybytes, Footsprint, EcoPing and the Green Web Foundation. This project applies it with two deliberate differences — embodied emissions are optional and off by default (section 5), and the grid default is Ember's latest year rather than the model's 2022 figure (section 4).
 
@@ -229,7 +229,7 @@ Read this before quoting a figure publicly.
 
 **Device and network diversity.** A phone on 4G and a desktop on fibre are charged identically per gigabyte.
 
-The first three are the reason to describe this as an upper-bound estimate of operational emissions, not a measurement of a specific visit.
+These leave the estimate off in both directions: processor work, left out, makes the real figure higher; green hosting, where not checked, makes it lower. Treat it as a standard estimate for comparing pages, not a measurement of any one visit.
 
 ---
 
@@ -237,9 +237,9 @@ The first three are the reason to describe this as an upper-bound estimate of op
 
 **Units are decimal throughout.** 1 MB is 1,000,000 bytes; 1 GB is 1,000,000,000. Some software uses 1,048,576. Decimal is chosen so that the megabytes on screen and the carbon figure on screen agree when multiplied by hand — an earlier version mixed the two, printing 6.28 MB as "6.0 MB" beside a figure derived from the decimal value.
 
-**Rounding follows magnitude.** Below one gram the display switches to milligrams with one decimal; above, grams with three. This keeps small pages legible without implying precision the model does not have. Treat the last digit as indicative: the constants themselves carry more uncertainty than the display suggests.
+**Rounding follows magnitude.** Below one gram every screen shows milligrams with one decimal. Above it, grams with three decimals, except on Your browsing, which shows one decimal and switches to kilograms above 1,000 g. Yearly estimates, in the audit report and meeting view, are in kilograms. This keeps small pages legible without implying precision the model does not have. Treat the last digit as indicative: the constants themselves carry more uncertainty than the display suggests.
 
-**The two halves of the extension are version-checked.** The panel prints its own build number and the background worker's. A mismatch means one is stale, which is the most common cause of figures that do not update.
+**The two halves of the extension are version-checked.** The foot of the panel shows the version. If the panel and the background worker are different builds, it shows both and "different builds": one is stale, which is the most common cause of figures that do not update. Reloading the extension fixes it.
 
 ---
 
@@ -253,7 +253,7 @@ grams CO₂e = (bytes ÷ 1,000,000,000) × 0.194 × grid intensity
 
 Add 0.106 × 458 (the global grid, whatever your own) for the embodied-inclusive figure. For a verified green host, use 0.139 in place of 0.194.
 
-The panel shows the size the extension used under the page's figure, so any reported number can be checked against this formula directly. If the two disagree, one of the settings — grid intensity or the embodied switch — was changed after the figure was rendered.
+The panel shows the size the extension used under the page's figure, so any reported number can be checked against this formula directly. If the two disagree, look at the version at the foot of the panel (section 8): if it reads "different builds", part of the extension is out of date and needs reloading.
 
 ---
 
@@ -264,7 +264,7 @@ The panel shows the size the extension used under the page's figure, so any repo
 - **The table's world figure is 473,** where the default of 458 is Ember's 2025 world figure. An audience of "World" therefore reads about 3% higher than the default; that is the difference between the two years.
 
 **Yearly estimate.**
-- **Default:** the audit's average bytes per visit × monthly page views × 12, at the audit's grid.
+- **Default:** the pages' average first-visit weight (the same figure the grade uses) × monthly page views × 12, at the audit's grid.
 - **With first and returning visits measured:** the range runs from every view being a returning visit to every view being a first visit.
 
 It is meant for following a site over time, not as a figure to report on its own.
@@ -281,7 +281,7 @@ It is meant for following a site over time, not as a figure to report on its own
 
 ## 11. Grades and everyday equivalents
 
-**Grades.** The meeting view grades a page with the Sustainable Web Design digital carbon ratings. Each band is a percentile of page transfer size in the HTTP Archive's June 2023 crawl:
+**Grades.** The badge, side panel, meeting view and audit report grade a page with the Sustainable Web Design digital carbon ratings. Each band is a percentile of page transfer size in the HTTP Archive's June 2023 crawl:
 
 | Grade | Up to | Lighter than |
 |---|---|---|
@@ -315,7 +315,7 @@ These are US averages, for scale rather than precision. The yearly figure uses t
 - **IEA (2022)** — electricity consumption for data centres and networks. <https://www.iea.org/energy-system/buildings/data-centres-and-data-transmission-networks>
 - **Malmodin et al. (2023)** — user device energy and the embodied split. <https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4424264>
 - **ITU (2023)** — total internet traffic, 5.29 ZB. <https://www.itu.int/itu-d/reports/statistics/>
-- **Ember** — grid carbon intensity, CC BY-SA 4.0. <https://ember-climate.org/data/data-explorer/>
+- **Ember** — grid carbon intensity, CC BY 4.0. <https://ember-energy.org/data/electricity-data-explorer>
 - **Sustainable Web Design digital carbon ratings** — the grade bands. <https://sustainablewebdesign.org/digital-carbon-ratings/>
 - **US EPA Greenhouse Gas Equivalencies** — distance driven, phone charges and trees. <https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references>
 - **HTTP Archive Web Almanac** — page weight growth. <https://almanac.httparchive.org/en/2022/page-weight>
